@@ -58,7 +58,7 @@ class UInputSink:
         encoded = name.encode("utf-8")
         if len(encoded) >= _NAME_SIZE:
             raise ValueError(f"device name longer than {_NAME_SIZE - 1} bytes")
-        self._fd = os.open(devnode, os.O_WRONLY | os.O_NONBLOCK)
+        self._fd = os.open(devnode, os.O_WRONLY | getattr(os, "O_NONBLOCK", 0))
         try:
             fcntl.ioctl(self._fd, UI_SET_EVBIT, EV_KEY)
             # EV_REP enables kernel auto-repeat for held keys.
