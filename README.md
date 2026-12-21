@@ -1,5 +1,9 @@
 # offkey
 
+Ever wanted to interact with your Raspberry Pi appliance (whether it's Batocera, Retropie or other) but didn't want to connect a keyboard? Ever imagined it would be really convenient to issue keystrokes from your Mac? Well, now you can.
+
+** Introducing Offkey **
+
 Forward a Mac keyboard to a headless Raspberry Pi over Wi-Fi. The Pi receives each key through `/dev/uinput` as a physical USB keyboard: consoles, login prompts and evdev programs work with no desktop.
 
 | Part | Runs on | Entry point |
