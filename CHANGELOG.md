@@ -6,7 +6,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/2.0.0/). Versions follo
 
 ### Changed
 
-- `docs/usage.md`: Getting started keeps the Mac and standard Raspberry Pi OS steps; Windows and Batocera instructions moved into platform guides with jump and return links and collapsible steps.
+- `docs/usage.md`: Getting started is two parts. Part 1 sets up the target, with a collapsible block per target (Raspberry Pi OS, Batocera) to follow top to bottom. Part 2 sets up the sender, with Windows blocks inside each step.
 
 ### Fixed
 
