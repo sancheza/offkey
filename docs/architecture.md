@@ -63,7 +63,7 @@ A wrong key fails the tag check at step 4 and the server closes the socket.
 | `seq` | u32 | Starts at 1 per session; must increase |
 | `code` | u16 | Linux key code, 1–248 |
 | `state` | u8 | `UP` 0, `DOWN` 1 |
-| `ts_us` | u64 | Sender monotonic clock, microseconds; `PONG` echoes it |
+| `ts_us` | u64 | Sender high-resolution monotonic clock (`perf_counter`), microseconds; `PONG` echoes it |
 
 TCP uses `TCP_NODELAY`. One event is one frame.
 

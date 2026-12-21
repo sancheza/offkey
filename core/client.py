@@ -15,8 +15,12 @@ _STOP = object()
 
 
 def now_us() -> int:
-    """Monotonic clock in microseconds."""
-    return time.monotonic_ns() // 1000
+    """High-resolution monotonic clock in microseconds.
+
+    `time.perf_counter_ns` is used because `time.monotonic` ticks only every
+    15.6 ms on Windows, which would make round-trip times read 0 or 16 ms.
+    """
+    return time.perf_counter_ns() // 1000
 
 
 class Client:
