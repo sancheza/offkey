@@ -6,11 +6,11 @@ Install, configure and operate `offkey` (Mac) and `offkeyd` (Raspberry Pi).
 
 | Item | Requirement | Check |
 |---|---|---|
-| Mac | macOS on Apple Silicon, Python 3.11+, Git | `python3 --version` |
-| Windows (alternate to the Mac) | Windows 10 or later, Python 3.11+ from python.org, Git for Windows. The interface uses `windows-curses`, installed by `requirements.txt`. | `py --version` |
-| Pi | Raspberry Pi OS Bookworm or later, `sudo` access, internet access | `python3 --version` |
-| Batocera (alternate to the Pi) | Python 3.11+ (Batocera ships 3.12), root login over SSH | `python3 --version` |
-| Network | The sender reaches the Pi on TCP ports 7878 (keys) and 7879 (pairing) | `ping <pi host>` |
+| Sender: Mac | macOS on Apple Silicon, Python 3.11+, Git | `python3 --version` |
+| Sender: Windows (limited support) | Windows 10 or later, Python 3.11+ from python.org, Git for Windows. The interface uses `windows-curses`, installed by `requirements.txt`. Tested without a physical keyboard so far (see [requirements](requirements.md), P6). | `py --version` |
+| Target: Raspberry Pi, standard Raspberry Pi OS install | Raspberry Pi OS Bookworm or later, `sudo` access, internet access | `python3 --version` |
+| Target: Raspberry Pi running Batocera | Python 3.11+ (Batocera ships 3.12), root login over SSH | `python3 --version` |
+| Network | The sender reaches the Pi on TCP ports 7878 (keys) and 7879 (pairing); both can be changed (section 4, Ports) | `ping <pi host>` |
 
 ## 2. Getting started
 
@@ -256,6 +256,15 @@ Command-line flags override the file.
 | `keys` | `panic` | `["ctrl","alt","meta","esc"]` | Disarm-and-release chord |
 | `keys` | `latch` | `"rightalt"` | Key whose tap switches between Armed and Paused; `"none"` turns the feature off |
 | `timing` | `heartbeat_s` | `1.0` | Seconds between heartbeats |
+
+**Ports.** Both ports are configurable. The sender and the Pi must use the same key port.
+
+| Port | Default | Used for | Pi setting | Sender setting |
+|---|---|---|---|---|
+| Keys | 7878 | Encrypted key traffic | `server.port`, `--port` | `target.port`, `--port` |
+| Pairing | 7879 | Pairing only; open while `offkeyd.py --pair` runs | `server.pair_port`, `--pair-port` | `--pair-port` (no config key) |
+
+The Batocera service script (`batocera/offkeyd`) starts `offkeyd` with the default key port; to change it, add `--port <number>` to the command in that script.
 
 **Latch key options.** The latch key is never sent to the Pi, so choose a key you do not need there. Any single key name from `core/keymap.py` is accepted; `alt`, `ctrl`, `shift` and `meta` (either side) are not, because they match two keys.
 
