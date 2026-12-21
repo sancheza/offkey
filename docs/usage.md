@@ -242,7 +242,7 @@ Press the chord again to return the keyboard to the sender.
 
 ## 3. Daily use
 
-The interface shows the Pi address and connection, the state (DISARMED, ARMED, PAUSED), round-trip latency and a log. The interface receives keys only while disarmed or paused; while armed they go to the Pi.
+The interface shows the target address and connection, the state (DISARMED, ARMED, PAUSED), the heartbeat round trip, the keystroke round trip and a log. The interface receives keys only while disarmed or paused; while armed they go to the Pi.
 
 | Key (default) | Effect |
 |---|---|
@@ -266,7 +266,7 @@ Quit with `q` or Control+C (disarmed or paused); `offkey` disarms and releases t
 
 ### 3.1 Measuring latency
 
-The interface shows the 50th, 95th and 99th percentile round-trip time of the heartbeat frames. With `--plain`, `offkey` logs the same figures every `--stats-interval` seconds and on exit:
+The interface shows two round trips: the heartbeat (a frame sent every second) and the keystroke (each real key press, measured until the target has written it to the virtual keyboard: the last key, and the 50th, 95th and 99th percentile over the last 200 keys). The keystroke line reads "send a key to measure" until a key is sent, and stays that way when the target runs an older version. With `--plain`, `offkey` logs the same figures every `--stats-interval` seconds and on exit:
 
 ```
 INFO:    rtt ms: {'count': 60, 'p50_ms': 3.1, 'p95_ms': 8.4, 'p99_ms': 14.0, 'max_ms': 21.3}

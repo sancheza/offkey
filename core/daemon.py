@@ -147,7 +147,11 @@ class Daemon:
             last_seq = message.seq
 
             if message.type == protocol.KEY:
-                self._apply_key(message)
+                if self._apply_key(message) and channel.peer_flags & protocol.FLAG_KEY_ACKS:
+                    try:
+                        channel.send(message._replace(type=protocol.KEYACK))
+                    except secure_channel.ChannelClosed:
+                        return "connection closed"
             elif message.type == protocol.RELEASE_ALL:
                 self._sweep("release-all requested")
             elif message.type == protocol.PING:
@@ -156,12 +160,15 @@ class Daemon:
                 except secure_channel.ChannelClosed:
                     return "connection closed"
 
-    def _apply_key(self, message: protocol.Message) -> None:
+    def _apply_key(self, message: protocol.Message) -> bool:
+        """Write the key. Returns False when it was ignored (already held or
+        already released)."""
         down = message.state == protocol.DOWN
         with self._sink_lock:
             if down:
                 if not self._tracker.press(message.code):
-                    return
+                    return False
             elif not self._tracker.release(message.code):
-                return
+                return False
             self._sink.key(message.code, down)
+        return True

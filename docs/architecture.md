@@ -59,13 +59,15 @@ A wrong key fails the tag check at step 4 and the server closes the socket.
 
 | Field | Type | Meaning |
 |---|---|---|
-| `type` | u8 | `HELLO` 0, `KEY` 1, `PING` 2, `PONG` 3, `RELEASE_ALL` 4, `BYE` 5 |
+| `type` | u8 | `HELLO` 0, `KEY` 1, `PING` 2, `PONG` 3, `RELEASE_ALL` 4, `BYE` 5, `KEYACK` 6 |
 | `seq` | u32 | Starts at 1 per session; must increase |
 | `code` | u16 | Linux key code, 1–248 |
 | `state` | u8 | `UP` 0, `DOWN` 1 |
 | `ts_us` | u64 | Sender high-resolution monotonic clock (`perf_counter`), microseconds; `PONG` echoes it |
 
 TCP uses `TCP_NODELAY`. One event is one frame.
+
+**Keystroke acknowledgement.** A sender that sets bit 0 of `state` in its `HELLO` (key acknowledgements) receives a `KEYACK` after the target writes each key. The `KEYACK` repeats the `KEY` message's fields, including `ts_us`, so the sender measures the round trip of a real key press: capture, queue, encrypt, network, decrypt, write to the virtual keyboard, reply. A key that is ignored (already held, already released) gets no `KEYACK`. A sender that does not set the bit gets none, and a target that does not know the bit never sends one, so old and new programs work together.
 
 ### 3.1 Pairing
 

@@ -109,3 +109,10 @@ def test_color_switches(monkeypatch):
     assert log_format.use_color(object()) is False
     monkeypatch.setenv("FORCE_COLOR", "1")
     assert log_format.use_color(object()) is True
+
+
+def test_keystroke_latency_line():
+    stats = {"count": 40, "p50_ms": 5.0, "p95_ms": 9.0, "p99_ms": 12.0, "max_ms": 20.0}
+    out = text(tui.build_lines(snap(key_stats=stats, key_last_ms=6.2), 40))
+    assert "last 6.2 ms" in out and "p95 9.0 ms" in out and "last 40 keys" in out
+    assert "send a key to measure" in text(tui.build_lines(snap(), 40))

@@ -63,6 +63,8 @@ Each requirement has an ID. **Status** is `Verified` (tested), `Partly verified`
 | ID | Requirement | Check | Status |
 |---|---|---|---|
 | L1 | Median one-way latency under 20–30 ms on healthy Wi-Fi | `offkey` RTT summary (RTT ÷ 2 approximates one way) | Partly verified: Mac to Batocera over Wi-Fi, round trip p50 7.0 ms, p95 9.3 ms (5 samples, 2026-12-21) |
+| L4 | The sender shows the round trip of real key presses (last key, and p50, p95 and p99 over the last 200 keys) | `tests/test_client_end_to_end.py`, `tests/test_daemon.py`; 200 real key events from a Mac to a Batocera target over Wi-Fi 2026-12-21: p50 7.5 ms, p95 8.9–9.3 ms, p99 11–11.6 ms (two runs) | Verified |
+| L5 | The acknowledgement does not slow key delivery | Sent after the key is written; added work about 17 µs per key on a Mac (loopback) and 7 µs per frame on Batocera; heartbeat round trip p50 7.2–7.6 ms vs key round trip p50 7.5 ms | Verified |
 | L2 | p50, p95, p99 RTT reported idle and under Wi-Fi load | `--stats-interval` output | Not verified |
 | L3 | CPU and memory of both programs reported | `top` on each host | Not verified |
 

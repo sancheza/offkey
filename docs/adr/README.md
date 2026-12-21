@@ -11,3 +11,4 @@ Decisions specific to `offkey`. Format and lifecycle: dev ADR 0001.
 | [0005](0005-pairing-with-a-six-digit-code.md) | Pair with a 6-digit code | Accepted |
 | [0006](0006-terminal-interface.md) | Full-screen terminal interface for the sender | Accepted |
 | [0007](0007-security-review-decisions.md) | Security review decisions | Accepted |
+| [0008](0008-keystroke-acknowledgements.md) | Acknowledge each key so the sender can measure keystroke latency | Accepted |

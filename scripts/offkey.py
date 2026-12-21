@@ -199,7 +199,9 @@ def make_snapshot(settings: dict, link, ctl):
             latch_name=tui.key_text(settings["latch_name"]),
             toggle_text=tui.chord_text(settings["toggle_names"]),
             panic_text=tui.chord_text(settings["panic_names"]),
-            stats=link.stats.summary(), logs=logs)
+            stats=link.stats.summary(),
+            key_stats=link.key_stats.summary(),
+            key_last_ms=link.key_stats.last_us / 1000.0, logs=logs)
 
     return snapshot
 
@@ -210,6 +212,9 @@ def schedule_stats(link, interval: float, log: logging.Logger) -> None:
         summary = link.stats.summary()
         if summary:
             log.info("rtt ms: %s", summary)
+        keys = link.key_stats.summary()
+        if keys:
+            log.info("keystroke rtt ms: %s", keys)
         schedule_stats(link, interval, log)
 
     timer = threading.Timer(interval, report)

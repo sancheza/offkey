@@ -125,3 +125,8 @@ def test_key_file_mode_is_checked_except_on_windows(tmp_path, monkeypatch):
         secure_channel.load_psk_file(str(path))
     monkeypatch.setattr(secure_channel, "_enforces_file_modes", lambda: False)
     assert len(secure_channel.load_psk_file(str(path))) == 32
+
+
+def test_key_ack_message_round_trips():
+    msg = protocol.Message(protocol.KEYACK, 3, 30, protocol.DOWN, 99)
+    assert protocol.unpack(protocol.pack(msg)) == msg

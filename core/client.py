@@ -35,6 +35,7 @@ class Client:
         self._heartbeat_s = heartbeat_s
         self._on_lost = on_lost or (lambda: None)
         self.stats = LatencyStats()
+        self.key_stats = LatencyStats(limit=200)  # round trip of real key presses
         self._queue: "queue.Queue" = queue.Queue()
         self._connected = threading.Event()
         self._stopping = threading.Event()
@@ -84,7 +85,8 @@ class Client:
             try:
                 sock = socket.create_connection((self._host, self._port), timeout=5)
                 sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
-                channel = secure_channel.connect_handshake(sock, self._psk)
+                channel = secure_channel.connect_handshake(
+                    sock, self._psk, want_key_acks=True)
             except (OSError, secure_channel.ChannelClosed,
                     secure_channel.AuthenticationError, socket.timeout,
                     protocol.ProtocolError) as error:
@@ -114,6 +116,8 @@ class Client:
                 message = channel.recv()
                 if message.type == protocol.PONG:
                     self.stats.record(now_us() - message.ts_us)
+                elif message.type == protocol.KEYACK:
+                    self.key_stats.record(now_us() - message.ts_us)
         except socket.timeout:
             reason = "no reply from the Pi"
         except (secure_channel.ChannelClosed, secure_channel.AuthenticationError,

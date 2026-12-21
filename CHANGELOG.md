@@ -14,6 +14,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/2.0.0/). Versions follo
 
 ### Added
 
+- Keystroke latency: the target acknowledges each key it writes (only to senders that ask), and the interface shows the last key and p50, p95, p99 over the last 200 keys.
 - Attack tests for the encrypted channel (`tests/test_security.py`); threat model and known limitations in `SECURITY.md`.
 - Full-screen terminal interface for the sender (`--plain` for log lines), first-run guide that asks for the Pi address and pairs, console log format following dev ADR 0020.
 - Pairing with a 6-digit code (`offkeyd.py --pair`, `offkey.py --pair`) replaces copying a key file; `offkeyd` reads the key file per connection and starts without one.

@@ -11,10 +11,12 @@ class LatencyStats:
         self._samples: List[int] = []
         self._limit = limit
         self._lock = threading.Lock()
+        self.last_us = 0
 
     def record(self, rtt_us: int) -> None:
         """Add one sample (oldest dropped past the limit)."""
         with self._lock:
+            self.last_us = rtt_us
             self._samples.append(rtt_us)
             if len(self._samples) > self._limit:
                 del self._samples[0]

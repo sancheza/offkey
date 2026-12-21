@@ -20,6 +20,10 @@ PING = 2
 PONG = 3
 RELEASE_ALL = 4
 BYE = 5
+KEYACK = 6  # target to sender: a KEY was written; echoes the KEY's fields
+
+# Bit flags in the `state` field of HELLO.
+FLAG_KEY_ACKS = 1  # the sender wants a KEYACK for every key written
 
 # Key states.
 UP = 0
@@ -62,7 +66,7 @@ def unpack(data: bytes) -> Message:
     if len(data) != MESSAGE_SIZE:
         raise ProtocolError(f"message size {len(data)}, expected {MESSAGE_SIZE}")
     message = Message(*_STRUCT.unpack(data))
-    if message.type not in (HELLO, KEY, PING, PONG, RELEASE_ALL, BYE):
+    if message.type not in (HELLO, KEY, PING, PONG, RELEASE_ALL, BYE, KEYACK):
         raise ProtocolError(f"unknown message type {message.type}")
     if message.type == KEY:
         if message.state not in (UP, DOWN):

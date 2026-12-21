@@ -52,3 +52,22 @@ def test_client_reports_loss_and_reconnects():
     assert wait_for(client.is_connected, timeout=5)
     client.stop()
     daemon.stop()
+
+
+def test_key_round_trip_is_measured():
+    sink = FakeSink()
+    daemon = Daemon(sink, PSK, timeout_s=1.0)
+    daemon.listen("127.0.0.1", 0)
+    threading.Thread(target=daemon.serve_forever, daemon=True).start()
+    client = Client("127.0.0.1", daemon.port, PSK, heartbeat_s=0.5)
+    client.start()
+    assert client.wait_connected(3)
+    for _ in range(5):
+        client.key(30, True)
+        client.key(30, False)
+    assert wait_for(lambda: client.key_stats.summary().get("count", 0) == 10)
+    summary = client.key_stats.summary()
+    assert 0 < summary["p50_ms"] < 500
+    assert client.key_stats.last_us > 0
+    client.stop()
+    daemon.stop()

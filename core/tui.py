@@ -36,6 +36,8 @@ class Snapshot:
     toggle_text: str
     panic_text: str
     stats: Dict[str, float] = field(default_factory=dict)
+    key_stats: Dict[str, float] = field(default_factory=dict)
+    key_last_ms: float = 0.0
     logs: List[Tuple[str, str, str]] = field(default_factory=list)  # time, level, text
 
 
@@ -73,6 +75,14 @@ def build_lines(snap: Snapshot, height: int) -> List[Line]:
             f"p99 {s['p99_ms']:.1f} ms   ({int(s['count'])} samples)", "plain")])
     else:
         lines.append([("Latency   ", "label"), ("waiting for samples", "dim")])
+    if snap.key_stats:
+        k = snap.key_stats
+        lines.append([("Keystroke ", "label"), (
+            f"last {snap.key_last_ms:.1f} ms   p50 {k['p50_ms']:.1f} ms   "
+            f"p95 {k['p95_ms']:.1f} ms   p99 {k['p99_ms']:.1f} ms   "
+            f"(last {int(k['count'])} keys)", "plain")])
+    else:
+        lines.append([("Keystroke ", "label"), ("send a key to measure; needs an updated target", "dim")])
     lines += [
         [],
         [("Keys", "bold")],

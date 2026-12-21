@@ -173,3 +173,33 @@ def test_missing_key_rejects_without_crashing():
             connect(daemon)
     finally:
         daemon.stop()
+
+
+def test_key_ack_is_sent_only_when_requested(running):
+    daemon, sink = running
+    plain = connect(daemon)
+    plain.send(key(1, 30, True))
+    assert wait_for(lambda: sink.events == [("down", 30)])
+    plain.settimeout(0.4)
+    with pytest.raises(socket.timeout):
+        plain.recv()  # no acknowledgement for a sender that did not ask
+    plain.close()
+
+    sock = socket.create_connection(("127.0.0.1", daemon.port), timeout=3)
+    asking = secure_channel.connect_handshake(sock, PSK, want_key_acks=True)
+    asking.send(protocol.Message(protocol.KEY, 1, 31, protocol.DOWN, 12345))
+    reply = asking.recv()
+    assert reply.type == protocol.KEYACK
+    assert (reply.seq, reply.code, reply.ts_us) == (1, 31, 12345)
+    asking.close()
+
+
+def test_ignored_key_is_not_acknowledged(running):
+    daemon, sink = running
+    sock = socket.create_connection(("127.0.0.1", daemon.port), timeout=3)
+    asking = secure_channel.connect_handshake(sock, PSK, want_key_acks=True)
+    asking.send(protocol.Message(protocol.KEY, 1, 31, protocol.UP, 9))  # not held: ignored
+    asking.send(protocol.Message(protocol.PING, 2, 0, 0, 7))
+    reply = asking.recv()
+    assert reply.type == protocol.PONG  # the first reply is the pong, so no ack came before it
+    asking.close()

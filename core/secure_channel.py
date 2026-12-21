@@ -123,6 +123,7 @@ class SecureChannel:
         self._send_counter = 0
         self._recv_counter = 0
         self._send_lock = threading.Lock()
+        self.peer_flags = 0  # flags the peer sent in its HELLO
 
     @staticmethod
     def _nonce(counter: int) -> bytes:
@@ -180,8 +181,8 @@ class SecureChannel:
         self._sock.close()
 
 
-def _hello() -> protocol.Message:
-    return protocol.Message(protocol.HELLO, 0, protocol.PROTOCOL_VERSION, 0, 0)
+def _hello(flags: int = 0) -> protocol.Message:
+    return protocol.Message(protocol.HELLO, 0, protocol.PROTOCOL_VERSION, flags, 0)
 
 
 def accept_handshake(sock: socket.socket, psk: bytes) -> SecureChannel:
@@ -210,12 +211,19 @@ def accept_handshake(sock: socket.socket, psk: bytes) -> SecureChannel:
     first = channel.recv()
     if first.type != protocol.HELLO or first.code != protocol.PROTOCOL_VERSION:
         raise AuthenticationError("bad hello")
+    channel.peer_flags = first.state
     channel.send(_hello())
     return channel
 
 
-def connect_handshake(sock: socket.socket, psk: bytes) -> SecureChannel:
+def connect_handshake(sock: socket.socket, psk: bytes,
+                      want_key_acks: bool = False) -> SecureChannel:
     """Client side of the handshake.
+
+    Args:
+        sock: Connected socket.
+        psk: Pre-shared key.
+        want_key_acks: Ask the server for a KEYACK after every key it writes.
 
     Raises:
         AuthenticationError: If the server does not prove knowledge of the key.
@@ -234,7 +242,7 @@ def connect_handshake(sock: socket.socket, psk: bytes) -> SecureChannel:
         send_key=_derive(psk, client_nonce, server_nonce, b"offkey c2s"),
         recv_key=_derive(psk, client_nonce, server_nonce, b"offkey s2c"),
     )
-    channel.send(_hello())
+    channel.send(_hello(protocol.FLAG_KEY_ACKS if want_key_acks else 0))
     reply = channel.recv()
     if reply.type != protocol.HELLO:
         raise AuthenticationError("bad hello reply")
