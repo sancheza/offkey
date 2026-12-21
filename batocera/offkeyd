@@ -1,0 +1,61 @@
+#!/bin/bash
+# offkeyd service for Batocera.
+#
+# Install: copy this file to /userdata/system/services/offkeyd (mode 755, LF
+# line endings), then run: batocera-services enable offkeyd
+# Setup steps: docs/usage.md, Step 4.
+#
+# Layout:
+#   /userdata/system/offkey/            the repo and its .venv
+#   /userdata/system/offkey-config/psk  the pre-shared key (mode 600)
+#   /userdata/system/logs/offkeyd.log   output of the last start
+
+export HOME=/userdata/system
+
+service="$(basename -- "${BASH_SOURCE}")"
+dir="${HOME}/offkey"
+psk="${HOME}/offkey-config/psk"
+logfile="${HOME}/logs/${service}.log"
+pidfile="/run/${service}.pid"
+
+running() {
+    [ -f "${pidfile}" ] && kill -0 "$(cat "${pidfile}")" 2>/dev/null
+}
+
+case "$1" in
+    start)
+        if running; then
+            echo "${service} is already running"
+            exit 0
+        fi
+        mkdir -p "${HOME}/logs"
+        cd "${dir}" || exit 1
+        # Run in the background: the boot sequence waits for this script to exit.
+        "${dir}/.venv/bin/python" scripts/offkeyd.py --psk-file "${psk}" > "${logfile}" 2>&1 &
+        echo $! > "${pidfile}"
+        ;;
+    stop)
+        # The daemon releases held keys when it receives SIGTERM.
+        if running; then
+            kill "$(cat "${pidfile}")"
+        fi
+        rm -f "${pidfile}"
+        ;;
+    restart|reload)
+        batocera-services restart "${service}"
+        ;;
+    status)
+        if running; then
+            echo "${service} is running"
+            exit 0
+        else
+            echo "${service} is stopped"
+            exit 1
+        fi
+        ;;
+    *)
+        echo "Usage: $0 {start|stop|restart|status}"
+        ;;
+esac
+
+exit $?

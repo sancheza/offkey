@@ -28,6 +28,7 @@ Expected output ends with:
 | `tests/` | Unit and loopback tests |
 | `config/` | Example configuration files |
 | `systemd/` | Unit file, udev rule and module-load file for the Pi |
+| `batocera/` | Service script for Batocera |
 | `docs/` | Overview, requirements, architecture, usage and decision records |
 | `.github/` | Issue forms and the CI workflow |
 

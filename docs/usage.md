@@ -8,6 +8,7 @@ Install, configure and operate `offkey` (Mac) and `offkeyd` (Raspberry Pi).
 |---|---|---|
 | Mac | macOS on Apple Silicon, Python 3.11+, Git | `python3 --version` |
 | Pi | Raspberry Pi OS Bookworm or later, `sudo` access, internet access | `python3 --version` |
+| Batocera (alternate to the Pi) | Python 3.11+ (Batocera ships 3.12), root login over SSH | `python3 --version` |
 | Network | Mac reaches the Pi on TCP port 7878; SSH from the Mac to the Pi to copy the key | `ssh <pi user>@<pi host> true` |
 
 ## 2. Getting started
@@ -64,6 +65,19 @@ python3 -m venv .venv
 offkeyd 0.1.0
 ```
 
+> **Batocera** (root account; no `apt`; `git` may be absent). Verified 2026-12-21:
+>
+> ```
+> mkdir -p /userdata/system/offkey && cd /userdata/system/offkey
+> curl -fsSL https://github.com/sancheza/offkey/archive/refs/heads/main.tar.gz | tar xz --strip-components=1
+> python3 -m venv .venv
+> .venv/bin/python -m pip install cryptography
+> .venv/bin/python -m pip install --no-deps -e .
+> .venv/bin/python scripts/offkeyd.py -v
+> ```
+>
+> `/userdata` is a separate ext4 partition; the root filesystem is an overlay.
+
 ### Step 4. Set up the Pi service
 
 **Starting Host & Directory:** Mac, for the `scp` line; then Pi, `/opt/offkey`.
@@ -99,6 +113,15 @@ If the state is `failed`, read the reason with `journalctl -u offkeyd -n 20`.
 
 > [!NOTE]
 > Disable Wi-Fi power saving to reduce latency spikes: `sudo iw dev wlan0 set power_save off`.
+
+> **Batocera** (Not verified). The service runs as root, so there is no `offkey` account, udev rule or module file.
+>
+> 1. On Batocera: `mkdir -p /userdata/system/offkey-config /userdata/system/services`
+> 2. On the Mac: `scp ~/.config/offkey/psk root@<batocera host>:/userdata/system/offkey-config/psk`
+> 3. On Batocera: `chmod 600 /userdata/system/offkey-config/psk`
+> 4. On Batocera: `cp /userdata/system/offkey/batocera/offkeyd /userdata/system/services/offkeyd && chmod +x /userdata/system/services/offkeyd`
+> 5. On Batocera: `batocera-services enable offkeyd`, then `batocera-services start offkeyd`
+> 6. On Batocera: `/userdata/system/services/offkeyd status` prints `offkeyd is running`; the log is `/userdata/system/logs/offkeyd.log`.
 
 ### Step 5. Grant macOS permissions
 
