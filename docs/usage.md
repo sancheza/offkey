@@ -114,14 +114,22 @@ If the state is `failed`, read the reason with `journalctl -u offkeyd -n 20`.
 > [!NOTE]
 > Disable Wi-Fi power saving to reduce latency spikes: `sudo iw dev wlan0 set power_save off`.
 
-> **Batocera** (Not verified). The service runs as root, so there is no `offkey` account, udev rule or module file.
+> **Batocera.** The daemon runs as root, so there is no `offkey` account, udev rule or module file.
 >
 > 1. On Batocera: `mkdir -p /userdata/system/offkey-config /userdata/system/services`
 > 2. On the Mac: `scp ~/.config/offkey/psk root@<batocera host>:/userdata/system/offkey-config/psk`
 > 3. On Batocera: `chmod 600 /userdata/system/offkey-config/psk`
-> 4. On Batocera: `cp /userdata/system/offkey/batocera/offkeyd /userdata/system/services/offkeyd && chmod +x /userdata/system/services/offkeyd`
-> 5. On Batocera: `batocera-services enable offkeyd`, then `batocera-services start offkeyd`
-> 6. On Batocera: `/userdata/system/services/offkeyd status` prints `offkeyd is running`; the log is `/userdata/system/logs/offkeyd.log`.
+> 4. Test in the foreground (verified 2026-12-21). Expected output: `INFO listening on 0.0.0.0:7878`. Leave it running and continue with Step 6 on the Mac; stop it with Control+C when done.
+>
+>    ```
+>    cd /userdata/system/offkey && .venv/bin/python scripts/offkeyd.py --psk-file /userdata/system/offkey-config/psk
+>    ```
+>
+> Install the service (Not verified):
+>
+> 5. On Batocera: `cp /userdata/system/offkey/batocera/offkeyd /userdata/system/services/offkeyd && chmod +x /userdata/system/services/offkeyd`
+> 6. On Batocera: `batocera-services enable offkeyd`, then `batocera-services start offkeyd`
+> 7. On Batocera: `/userdata/system/services/offkeyd status` prints `offkeyd is running`; the log is `/userdata/system/logs/offkeyd.log`.
 
 ### Step 5. Grant macOS permissions
 
@@ -149,6 +157,8 @@ INFO connected to <pi host>:7878
 INFO ready: press the toggle chord to arm
 ```
 
+> **Without a config file** (verified 2026-12-21): `.venv/bin/python scripts/offkey.py --host <pi host> --psk-file ~/.config/offkey/psk`
+
 ### Step 7. Verify on the Pi
 
 **Starting Host & Directory:** Pi, any directory.
@@ -158,6 +168,8 @@ sudo evtest
 ```
 
 Select `offkeyd virtual keyboard`. Press Control+Option+Command+K on the Mac, then type. Each key shows `value 1` (press) and `value 0` (release).
+
+> **Batocera:** press Control+Option+Command+K on the Mac, then use the arrow keys and Enter. The selection in the on-screen menu moves on the Batocera display. Press the chord again to return the keyboard to the Mac.
 
 ## 3. Daily use
 
