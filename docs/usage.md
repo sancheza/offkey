@@ -6,17 +6,35 @@ Install, configure and operate `offkey` (Mac) and `offkeyd` (Raspberry Pi).
 
 | Item | Requirement | Check |
 |---|---|---|
-| Sender: Mac | macOS on Apple Silicon, Python 3.11+, Git | `python3 --version` |
-| Sender: Windows (limited support) | Windows 10 or later, Python 3.11+ from python.org, Git for Windows. The interface uses `windows-curses`, installed by `requirements.txt`. Tested without a physical keyboard so far (see [requirements](requirements.md), P6). | `py --version` |
-| Target: Raspberry Pi, standard Raspberry Pi OS install | Raspberry Pi OS Bookworm or later, `sudo` access, internet access | `python3 --version` |
-| Target: Raspberry Pi running Batocera | Python 3.11+ (Batocera ships 3.12), root login over SSH | `python3 --version` |
+| 💻 Sender: Mac | macOS on Apple Silicon, Python 3.11+, Git | `python3 --version` |
+| 🖥️ Sender: Windows (limited support) | Windows 10 or later, Python 3.11+ from python.org. The interface uses `windows-curses`, installed by `requirements.txt`. Not tested with a physical keyboard so far (see [requirements](requirements.md), P6). Steps: [Windows guide](#guide-windows). | `py --version` |
+| 💽 Target: Raspberry Pi, standard Raspberry Pi OS install | Raspberry Pi OS Bookworm or later, `sudo` access, internet access | `python3 --version` |
+| 🎮 Target: Raspberry Pi running Batocera | Python 3.11+ (Batocera ships 3.12), root login over SSH. Steps: [Batocera guide](#guide-batocera). | `python3 --version` |
 | Network | The sender reaches the Pi on TCP ports 7878 (keys) and 7879 (pairing); both can be changed (section 4, Ports) | `ping <pi host>` |
 
 ## 2. Getting started
 
-The Pi runs `offkeyd` as a service. The sender pairs with it once using a 6-digit code; no key file is copied by hand.
+The target runs `offkeyd` as a service. The sender pairs with it once using a 6-digit code; no key file is copied by hand.
 
-### Step 1. Install on the Mac
+> [!NOTE]
+> **How to use this guide.** The steps are written for a 💻 Mac sender and a 💽 Raspberry Pi with a standard Raspberry Pi OS install. For anything else, jump to your platform guide when a step says so, then return to the step. The guides are at the end of this section.
+>
+> | At | 🖥️ Windows sender | 🎮 Batocera target |
+> |---|---|---|
+> | Step 1 | [Windows guide, Part 1](#guide-windows-1) | |
+> | Step 2 | | [Batocera guide, Part 1](#guide-batocera-1) |
+> | Step 3 | | [Batocera guide, Part 2](#guide-batocera-2) |
+> | Step 4, target side | | [Batocera guide, Part 3](#guide-batocera-3) |
+> | Step 4, sender side | [Windows guide, Part 2](#guide-windows-2) | |
+> | Step 5 | Not needed | |
+> | Step 6 | [Windows guide, Part 3](#guide-windows-3) | |
+> | Step 7 | | [Batocera guide, Part 4](#guide-batocera-4) |
+>
+> Every guide part ends with a **Return** link. The browser Back button also works, and the outline button at the top right of this page lists every step and guide.
+
+<a id="step-1"></a>
+
+### Step 1. Install on the sender
 
 **Starting Host & Directory:** Mac, the folder that will hold the repo.
 
@@ -33,23 +51,11 @@ python3 -m venv .venv
 offkey 0.1.0
 ```
 
-> **Windows** (PowerShell). Without Git (verified 2026-12-21 on Windows 11 with Python 3.11):
->
-> ```
-> cd $env:USERPROFILE
-> curl.exe -L -o offkey.zip https://github.com/sancheza/offkey/archive/refs/heads/main.zip
-> tar -xf offkey.zip
-> Rename-Item offkey-main offkey
-> cd offkey
-> python -m venv .venv
-> .venv\Scripts\python -m pip install -r requirements.txt
-> .venv\Scripts\python -m pip install -e .
-> .venv\Scripts\python scripts\offkey.py -v
-> ```
->
-> With Git for Windows, replace the first five lines with `git clone https://github.com/sancheza/offkey.git` and `cd offkey` (Not verified).
+> **🖥️ Windows sender?** Do [Windows guide, Part 1](#guide-windows-1) instead of the commands above.
 
-### Step 2. Install on the Pi
+<a id="step-2"></a>
+
+### Step 2. Install on the target
 
 **Starting Host & Directory:** Pi, any directory.
 
@@ -69,20 +75,11 @@ python3 -m venv .venv
 offkeyd 0.1.0
 ```
 
-> **Batocera** (root account; no `apt`; `git` may be absent). Verified 2026-12-21, including installing `spake2`:
->
-> ```
-> mkdir -p /userdata/system/offkey && cd /userdata/system/offkey
-> curl -fsSL https://github.com/sancheza/offkey/archive/refs/heads/main.tar.gz | tar xz --strip-components=1
-> python3 -m venv .venv
-> .venv/bin/python -m pip install cryptography spake2
-> .venv/bin/python -m pip install --no-deps -e .
-> .venv/bin/python scripts/offkeyd.py -v
-> ```
->
-> `/userdata` is a separate ext4 partition; the root filesystem is an overlay.
+> **🎮 Batocera target?** Do [Batocera guide, Part 1](#guide-batocera-1) instead of the commands above.
 
-### Step 3. Start the Pi service
+<a id="step-3"></a>
+
+### Step 3. Start the service on the target
 
 **Starting Host & Directory:** Pi, `/opt/offkey`.
 
@@ -112,22 +109,13 @@ The service runs before pairing and refuses every sender until a key exists. If 
 > [!NOTE]
 > Disable Wi-Fi power saving to reduce latency spikes: `sudo iw dev wlan0 set power_save off`.
 
-> **Batocera** has no `systemctl`, `apt`, `useradd` or udev setup; the daemon runs as root and starts through `batocera-services`. Stop any foreground `offkeyd` first (Control+C), then run these as root. Verified 2026-12-21 (install, enable, start, status, restart, stop, start at boot).
->
-> | # | Task | Command |
-> |---|---|---|
-> | 1 | Create the folders | `mkdir -p /userdata/system/offkey-config /userdata/system/services` |
-> | 2 | Install the service script | `cp /userdata/system/offkey/batocera/offkeyd /userdata/system/services/offkeyd && chmod +x /userdata/system/services/offkeyd` |
-> | 3 | Enable and start | `batocera-services enable offkeyd && batocera-services start offkeyd` |
-> | 4 | Confirm | `/userdata/system/services/offkeyd status` |
->
-> Expected output of the confirm step: `offkeyd is running`; after `batocera-services stop offkeyd` it prints `offkeyd is stopped`. The log is `/userdata/system/logs/offkeyd.log`; the service names are listed by `batocera-services list user`.
->
-> To test in the foreground instead (verified 2026-12-21), run `cd /userdata/system/offkey && .venv/bin/python scripts/offkeyd.py --psk-file /userdata/system/offkey-config/psk`. Expected output: `INFO listening on 0.0.0.0:7878`.
+> **🎮 Batocera target?** There is no `systemctl` on Batocera. Do [Batocera guide, Part 2](#guide-batocera-2) instead of the steps above.
 
-### Step 4. Pair the sender with the Pi
+<a id="step-4"></a>
 
-Pairing agrees on the key from a 6-digit code. The Pi accepts 3 wrong codes and closes the window after 2 minutes.
+### Step 4. Pair the sender with the target
+
+Pairing agrees on the key from a 6-digit code. The target accepts 3 wrong codes and closes the window after 2 minutes.
 
 **Starting Host & Directory:** Pi, any directory (run this first).
 
@@ -155,17 +143,21 @@ Start the sender with: offkey.py
 
 The Pi prints `paired with <Mac address>; key written to /etc/offkey/psk`.
 
-> **Batocera** (verified 2026-12-21): run `cd /userdata/system/offkey && .venv/bin/python scripts/offkeyd.py --pair --psk-file /userdata/system/offkey-config/psk` as the first command (root). The running service picks up the new key without a restart.
+> **🎮 Batocera target?** Run the target-side command from [Batocera guide, Part 3](#guide-batocera-3), then the sender command above.
 
-> **Windows** (verified 2026-12-21): `.venv\Scripts\python scripts\offkey.py --pair --host <pi host>`. The key and settings are saved under `%APPDATA%\offkey`.
+> **🖥️ Windows sender?** Run the sender command from [Windows guide, Part 2](#guide-windows-2).
 
-> **Without pairing** (scripted setups): create a key with `offkey.py --init-key <path>`, copy it to the Pi (mode 600) as the file named by `psk_file`, and pass `--psk-file` to the sender.
+> **Without pairing** (scripted setups): create a key with `offkey.py --init-key <path>`, copy it to the target (mode 600) as the file named by `psk_file`, and pass `--psk-file` to the sender.
+
+<a id="step-5"></a>
 
 ### Step 5. Grant macOS permissions
 
 Add the terminal (or app) that runs `offkey` to **System Settings > Privacy & Security > Input Monitoring** and **Accessibility**. Restart `offkey` afterwards.
 
-> **Windows**: no permission is needed (verified 2026-12-21 that the hook installs from a normal session). Run `offkey` in a normal desktop terminal. A hook does not see keys typed into windows that run as administrator; to forward those, start the terminal with **Run as administrator**.
+> **🖥️ Windows sender?** No permission is needed. Skip to Step 6.
+
+<a id="step-6"></a>
 
 ### Step 6. Run the sender
 
@@ -189,13 +181,15 @@ Log
 12:00:00 INFO:    ready: press the toggle chord to arm
 ```
 
-(Format; abbreviated.) If no settings exist, `offkey.py` asks for the Pi address and the pairing code first, so Step 4 on the Mac side can also happen here.
+(Format; abbreviated.) If no settings exist, `offkey.py` asks for the Pi address and the pairing code first, so the sender side of Step 4 can also happen here.
 
 The sender reads `~/.config/offkey/offkey.toml`, which pairing created. Use `--config <file>` for another file, or `--host <pi host> --psk-file <file>` to run without one.
 
-> **Windows** (connection verified 2026-12-21; the full-screen interface and the physical keyboard are Not verified): `.venv\Scripts\python scripts\offkey.py`
+> **🖥️ Windows sender?** Do [Windows guide, Part 3](#guide-windows-3).
 
-### Step 7. Verify on the Pi
+<a id="step-7"></a>
+
+### Step 7. Verify on the target
 
 **Starting Host & Directory:** Pi, any directory.
 
@@ -205,7 +199,152 @@ sudo evtest
 
 Select `offkeyd virtual keyboard`. Press Control+Option+Command+K on the Mac, then type. Each key shows `value 1` (press) and `value 0` (release).
 
-> **Batocera:** press Control+Option+Command+K on the Mac, then use the arrow keys and Enter. The selection in the on-screen menu moves on the Batocera display. Press the chord again to return the keyboard to the Mac.
+> **🎮 Batocera target?** Do [Batocera guide, Part 4](#guide-batocera-4).
+
+<a id="platform-guides"></a>
+
+### Platform guides
+
+Each guide lists only what differs from the steps above. A guide's heading stays visible; its steps can be collapsed.
+
+<a id="guide-windows"></a>
+
+#### 🖥️ Platform guide: Windows sender
+
+**Status:** limited support. Install, pairing, the connection and the keyboard hook (with injected keys) are verified 2026-12-21 on Windows 11 with Python 3.11. Not verified: the physical keyboard, the full-screen interface, windows that run as administrator.
+
+<details open>
+<summary>Windows sender steps (click to collapse)</summary>
+
+| What differs | On Windows |
+|---|---|
+| Shell | PowerShell |
+| Key and settings location | `%APPDATA%\offkey` |
+| Permissions | None. To forward keys typed into windows that run as administrator, start the terminal with **Run as administrator** |
+| Toggle chord | Control+Alt+Windows+K (the Windows key is "Command") |
+| Reserved keys | Ctrl+Alt+Del and Windows+L cannot be forwarded |
+
+<a id="guide-windows-1"></a>
+
+**Part 1. Install** (replaces the commands in Step 1). Without Git (verified):
+
+```
+cd $env:USERPROFILE
+curl.exe -L -o offkey.zip https://github.com/sancheza/offkey/archive/refs/heads/main.zip
+tar -xf offkey.zip
+Rename-Item offkey-main offkey
+cd offkey
+python -m venv .venv
+.venv\Scripts\python -m pip install -r requirements.txt
+.venv\Scripts\python -m pip install -e .
+.venv\Scripts\python scripts\offkey.py -v
+```
+
+With Git for Windows, replace the first five lines with `git clone https://github.com/sancheza/offkey.git` and `cd offkey` (Not verified).
+
+[↩ Return to Step 2](#step-2)
+
+<a id="guide-windows-2"></a>
+
+**Part 2. Pair** (the sender command in Step 4; verified):
+
+```
+.venv\Scripts\python scripts\offkey.py --pair --host <pi host>
+```
+
+The key and settings are saved under `%APPDATA%\offkey`.
+
+[↩ Return to Step 4](#step-4), then continue at Step 6.
+
+<a id="guide-windows-3"></a>
+
+**Part 3. Run** (replaces the command in Step 6; connection verified):
+
+```
+.venv\Scripts\python scripts\offkey.py
+```
+
+[↩ Return to Step 6](#step-6), then continue at Step 7.
+
+</details>
+
+<a id="guide-batocera"></a>
+
+#### 🎮 Platform guide: Batocera
+
+**Status:** verified 2026-12-21, including start at boot after a reboot. The target runs as root, has no `apt`, `systemctl` or `git`, and keeps its files under `/userdata` (a separate ext4 partition; the root filesystem is an overlay).
+
+<details open>
+<summary>Batocera target steps (click to collapse)</summary>
+
+| What differs | On Batocera |
+|---|---|
+| Account | root; no service account, udev rule or module file |
+| Packages | No `apt`; `git` may be absent, so the code is downloaded with `curl` |
+| Service manager | `batocera-services`, not `systemctl` |
+| Install folder | `/userdata/system/offkey` |
+| Pairing key file | `/userdata/system/offkey-config/psk` |
+
+<a id="guide-batocera-1"></a>
+
+**Part 1. Install** (replaces the commands in Step 2):
+
+```
+mkdir -p /userdata/system/offkey && cd /userdata/system/offkey
+curl -fsSL https://github.com/sancheza/offkey/archive/refs/heads/main.tar.gz | tar xz --strip-components=1
+python3 -m venv .venv
+.venv/bin/python -m pip install cryptography spake2
+.venv/bin/python -m pip install --no-deps -e .
+.venv/bin/python scripts/offkeyd.py -v
+```
+
+[↩ Return to Step 2](#step-2), then continue at Part 2 (Step 3).
+
+<a id="guide-batocera-2"></a>
+
+**Part 2. Start the service** (replaces Step 3). Stop any foreground `offkeyd` first (Control+C), then run these as root:
+
+| # | Task | Command |
+|---|---|---|
+| 1 | Create the folders | `mkdir -p /userdata/system/offkey-config /userdata/system/services` |
+| 2 | Install the service script | `cp /userdata/system/offkey/batocera/offkeyd /userdata/system/services/offkeyd && chmod +x /userdata/system/services/offkeyd` |
+| 3 | Enable and start | `batocera-services enable offkeyd && batocera-services start offkeyd` |
+| 4 | Confirm | `/userdata/system/services/offkeyd status` |
+
+Expected output of the confirm step: `offkeyd is running`; after `batocera-services stop offkeyd` it prints `offkeyd is stopped`. The log is `/userdata/system/logs/offkeyd.log`; `batocera-services list user` lists the service names.
+
+<details>
+<summary>Test in the foreground instead</summary>
+
+```
+cd /userdata/system/offkey && .venv/bin/python scripts/offkeyd.py --psk-file /userdata/system/offkey-config/psk
+```
+
+Expected output: `INFO:    listening on 0.0.0.0:7878`
+
+</details>
+
+[↩ Return to Step 3](#step-3), then continue at Step 4.
+
+<a id="guide-batocera-3"></a>
+
+**Part 3. Pair** (the target-side command in Step 4; run it first):
+
+```
+cd /userdata/system/offkey && .venv/bin/python scripts/offkeyd.py --pair --psk-file /userdata/system/offkey-config/psk
+```
+
+The running service picks up the new key without a restart.
+
+[↩ Return to Step 4](#step-4) for the sender command.
+
+<a id="guide-batocera-4"></a>
+
+**Part 4. Verify** (replaces Step 7): press Control+Option+Command+K on the sender, then use the arrow keys and Enter. The selection in the on-screen menu moves on the Batocera display. Press the chord again to return the keyboard to the sender.
+
+[↩ Return to Step 7](#step-7)
+
+</details>
 
 ## 3. Daily use
 
@@ -312,7 +451,8 @@ Chord names: `ctrl`, `shift`, `alt`, `meta` (either side), or a key from `core/k
 |---|---|---|
 | `Cannot create the keyboard event tap` | Missing Input Monitoring or Accessibility grant | Step 5; restart `offkey` |
 | `Windows refused the keyboard hook` | The hook could not be installed | Start `offkey` from a normal desktop terminal, not a service or SSH session |
-| `cannot open /dev/uinput` | Module not loaded or no device access | Step 4, tasks 2–3; run as user `offkey` |
+| `cannot open /dev/uinput` | Module not loaded or no device access | Step 3, tasks 2–3; run as user `offkey` |
+| `systemctl: command not found` | The target is not Raspberry Pi OS (for example Batocera) | Use your [platform guide](#platform-guides) |
 | `connect ... failed` repeating | Pi unreachable, wrong port, or different key | `systemctl status offkeyd`; compare the key files |
 | `... is readable by others` | Key file permissions | `chmod 600 <file>` |
 | `the code was wrong or the pairing window has closed` | Wrong digits, 3 wrong codes, or 2 minutes passed | Run `offkeyd.py --pair` on the Pi again and enter the new code |
