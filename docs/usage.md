@@ -8,7 +8,7 @@ Install, configure and operate `offkey` (Mac) and `offkeyd` (Raspberry Pi).
 |---|---|---|
 | 💻 Sender: Mac | macOS on Apple Silicon, Python 3.11+, Git | `python3 --version` |
 | 🖥️ Sender: Windows (limited support) | Windows 10 or later, Python 3.11+ from python.org. The interface uses `windows-curses`, installed by `requirements.txt`. Not tested with a physical keyboard so far (see [requirements](requirements.md), P6). Steps: [Windows guide](#guide-windows). | `py --version` |
-| 💽 Target: Raspberry Pi, standard Raspberry Pi OS install | Raspberry Pi OS Bookworm or later, `sudo` access, internet access | `python3 --version` |
+| <img src="images/target-raspberry-pi.svg" width="18" height="18" alt="Raspberry Pi"> Target: Raspberry Pi, standard Raspberry Pi OS install | Raspberry Pi OS Bookworm or later, `sudo` access, internet access | `python3 --version` |
 | 🎮 Target: Raspberry Pi running Batocera | Python 3.11+ (Batocera ships 3.12), root login over SSH. Steps: [Batocera guide](#guide-batocera). | `python3 --version` |
 | Network | The sender reaches the Pi on TCP ports 7878 (keys) and 7879 (pairing); both can be changed (section 4, Ports) | `ping <pi host>` |
 
@@ -17,7 +17,7 @@ Install, configure and operate `offkey` (Mac) and `offkeyd` (Raspberry Pi).
 The target runs `offkeyd` as a service. The sender pairs with it once using a 6-digit code; no key file is copied by hand.
 
 > [!NOTE]
-> **How to use this guide.** The steps are written for a 💻 Mac sender and a 💽 Raspberry Pi with a standard Raspberry Pi OS install. For anything else, jump to your platform guide when a step says so, then return to the step. The guides are at the end of this section.
+> **How to use this guide.** The steps are written for a 💻 Mac sender and a <img src="images/target-raspberry-pi.svg" width="18" height="18" alt="Raspberry Pi"> Raspberry Pi with a standard Raspberry Pi OS install. For anything else, jump to your platform guide when a step says so, then return to the step. The guides are at the end of this section.
 >
 > | At | 🖥️ Windows sender | 🎮 Batocera target |
 > |---|---|---|
