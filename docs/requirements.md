@@ -56,7 +56,7 @@ Each requirement has an ID. **Status** is `Verified` (tested), `Partly verified`
 | P3 | Daemon: Raspberry Pi OS (Linux) with the `uinput` module and Python 3.11+ | Not verified |
 | P6 | Client: Windows 10 or later, Python 3.11+, low-level keyboard hook | Partly verified (key map unit-tested; hook Not verified) |
 | P4 | Configuration in TOML; command-line flags override it | Verified |
-| P5 | Daemon on Batocera (aarch64, Python 3.12.8, run as root) | Verified 2026-12-21: foreground, service (`batocera-services` enable, start, stop, restart, status), pairing. Not verified: start at boot |
+| P5 | Daemon on Batocera (aarch64, Python 3.12.8, run as root) | Verified 2026-12-21: foreground, service (`batocera-services` enable, start, stop, restart, status), pairing, start at boot after a reboot (service listening about a minute after power-up) |
 
 ## 5. Performance
 

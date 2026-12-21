@@ -107,7 +107,7 @@ The service runs before pairing and refuses every sender until a key exists. If 
 > [!NOTE]
 > Disable Wi-Fi power saving to reduce latency spikes: `sudo iw dev wlan0 set power_save off`.
 
-> **Batocera** has no `systemctl`, `apt`, `useradd` or udev setup; the daemon runs as root and starts through `batocera-services`. Stop any foreground `offkeyd` first (Control+C), then run these as root. Verified 2026-12-21 (install, enable, start, status, restart, stop); starting at boot is Not verified.
+> **Batocera** has no `systemctl`, `apt`, `useradd` or udev setup; the daemon runs as root and starts through `batocera-services`. Stop any foreground `offkeyd` first (Control+C), then run these as root. Verified 2026-12-21 (install, enable, start, status, restart, stop, start at boot).
 >
 > | # | Task | Command |
 > |---|---|---|
