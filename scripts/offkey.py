@@ -25,6 +25,7 @@ VERSION = "0.1.0"
 DEFAULT_PORT = 7878
 DEFAULT_TOGGLE = ["ctrl", "alt", "meta", "k"]
 DEFAULT_PANIC = ["ctrl", "alt", "meta", "esc"]
+DEFAULT_LATCH = "rightalt"
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -85,6 +86,15 @@ def init_key(path: str, dry_run: bool) -> int:
     return 0
 
 
+def _resolve_latch(name: str):
+    """Linux code of the latch key; None when the setting is "none"."""
+    from core import keymap  # pylint: disable=import-outside-toplevel
+
+    if name.lower() in ("none", ""):
+        return None
+    return keymap.resolve_key(name)
+
+
 def load_settings(args: argparse.Namespace) -> dict:
     """Merge the config file and flags into one settings dict.
 
@@ -105,6 +115,7 @@ def load_settings(args: argparse.Namespace) -> dict:
         "port": args.port or config.get(cfg, "target", "port", DEFAULT_PORT),
         "toggle": keymap.resolve_chord(config.get(cfg, "keys", "toggle", DEFAULT_TOGGLE)),
         "panic": keymap.resolve_chord(config.get(cfg, "keys", "panic", DEFAULT_PANIC)),
+        "latch": _resolve_latch(config.get(cfg, "keys", "latch", DEFAULT_LATCH)),
         "heartbeat": float(config.get(cfg, "timing", "heartbeat_s", 1.0)),
         "psk": secure_channel.load_psk_file(os.path.expanduser(psk_file)),
     }
@@ -148,7 +159,8 @@ def main(argv=None) -> int:
     link = client.Client(settings["host"], settings["port"], settings["psk"],
                          heartbeat_s=settings["heartbeat"],
                          on_lost=lambda: ctl_holder["ctl"].connection_lost())
-    ctl = controller.Controller(link, settings["toggle"], settings["panic"])
+    ctl = controller.Controller(link, settings["toggle"], settings["panic"],
+                                latch=settings["latch"])
     ctl_holder["ctl"] = ctl
     capture = mac_capture.Capture(ctl.handle, ctl.is_forwarding)
     try:

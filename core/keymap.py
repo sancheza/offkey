@@ -112,3 +112,16 @@ def resolve_chord(names):
         else:
             raise ValueError(f"unknown key name: {name}")
     return groups
+
+
+def resolve_key(name: str) -> int:
+    """Convert one key name (for example `rightalt`) to a Linux code.
+
+    Raises:
+        ValueError: On an unknown name. Generic modifier names such as `alt`
+            are not accepted because they match two keys.
+    """
+    key = name.lower()
+    if key not in LINUX:
+        raise ValueError(f"unknown key name: {name}")
+    return LINUX[key]

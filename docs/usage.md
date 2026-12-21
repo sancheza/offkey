@@ -161,14 +161,18 @@ Select `offkeyd virtual keyboard`. Press Control+Option+Command+K on the Mac, th
 
 ## 3. Daily use
 
-| Chord (default) | Effect |
+| Key (default) | Effect |
 |---|---|
 | Control+Option+Command+K | Arm or disarm forwarding |
 | Control+Option+Command+Esc | Disarm and release every key on the Pi |
+| Tap Right Option (while armed) | Switch between Armed (keys go to the Pi) and Paused (keys stay on the Mac) |
+
+A tap is a press and release with no other key between. Right Option held with another key is an ordinary modifier. The latch key is set in `offkey.toml` (section 4).
 
 | Status line | Meaning |
 |---|---|
 | `ARMED: keyboard forwarded to the Pi` | Keys go to the Pi and are hidden from the Mac |
+| `PAUSED: keyboard is local; tap the latch key to send to the Pi` | Armed, with keys on the Mac until the next tap |
 | `DISARMED: keyboard is local` | Keys stay on the Mac |
 | `DISARMED: connection lost` | The link dropped; `offkey` reconnects and stays disarmed |
 | `not connected; cannot arm` | No session to the Pi |
@@ -198,7 +202,21 @@ Command-line flags override the file.
 | `security` | `psk_file` | none (required) | Key file path |
 | `keys` | `toggle` | `["ctrl","alt","meta","k"]` | Arm/disarm chord |
 | `keys` | `panic` | `["ctrl","alt","meta","esc"]` | Disarm-and-release chord |
+| `keys` | `latch` | `"rightalt"` | Key whose tap switches between Armed and Paused; `"none"` turns the feature off |
 | `timing` | `heartbeat_s` | `1.0` | Seconds between heartbeats |
+
+**Latch key options.** The latch key is never sent to the Pi, so choose a key you do not need there. Any single key name from `core/keymap.py` is accepted; `alt`, `ctrl`, `shift` and `meta` (either side) are not, because they match two keys.
+
+| Value | Key | Notes |
+|---|---|---|
+| `rightalt` (default) | Right Option | Held with another key it stays a modifier. Not verified on a real keyboard. |
+| `rightmeta` | Right Command | Same behavior as Right Option. |
+| `rightctrl` | Right Control | Not on most Mac laptops. |
+| `capslock` | Caps Lock | macOS reports one event per press, so each press is a tap. Not verified whether the Mac's own Caps Lock state stays unchanged. |
+| `f1`–`f12` | Function keys | On a Mac laptop the top row sends brightness and volume controls by default; not verified that the sender sees them as function keys. |
+| `f13`–`f20` | Extended-keyboard function keys | Only on keyboards that have them. |
+| `esc`, `tab`, `grave` | Escape, Tab, backtick | Needed on the Pi; not recommended. |
+| `none` | | Turns the latch off. |
 
 Chord names: `ctrl`, `shift`, `alt`, `meta` (either side), or a key from `core/keymap.py` (`k`, `esc`, `f12`, `leftctrl`).
 
@@ -232,3 +250,4 @@ Chord names: `ctrl`, `shift`, `alt`, `meta` (either side), or a key from `core/k
 | `connect ... failed` repeating | Pi unreachable, wrong port, or different key | `systemctl status offkeyd`; compare the key files |
 | `... is readable by others` | Key file permissions | `chmod 600 <file>` |
 | `not connected; cannot arm` | No session | Wait for the `connected` line |
+| A key does nothing while armed | Paused state | Tap the latch key; the status line shows `ARMED` |

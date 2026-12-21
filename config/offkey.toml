@@ -8,6 +8,7 @@ psk_file = "~/.config/offkey/psk"
 [keys]
 toggle = ["ctrl", "alt", "meta", "k"]
 panic = ["ctrl", "alt", "meta", "esc"]
+latch = "rightalt"
 
 [timing]
 heartbeat_s = 1.0

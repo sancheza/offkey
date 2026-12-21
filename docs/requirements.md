@@ -13,6 +13,10 @@ Each requirement has an ID. **Status** is `Verified` (tested), `Partly verified`
 | F5 | A panic chord disarms and releases every key on the Pi | `tests/test_controller.py` | Verified (logic) |
 | F6 | While armed, all keys except the two chords go to the Pi and are hidden from the Mac | Type while armed; confirm nothing reaches Mac apps | Not verified |
 | F7 | A new authenticated connection replaces the current one after the old session's keys are released | `tests/test_daemon.py` | Verified |
+| F9 | While armed, a tap of the latch key (default Right Option; press and release with no other key between) switches between Armed (keys go to the Pi) and Paused (keys stay on the Mac) | `tests/test_controller.py` | Verified (logic); Not verified (real keyboard) |
+| F10 | The latch key held with another key is an ordinary modifier: on the Pi while Armed, on the Mac while Paused | `tests/test_controller.py` | Verified (logic); Not verified (real keyboard) |
+| F11 | Pausing releases every key held on the Pi; resuming does not send keys that are already held | `tests/test_controller.py` | Verified (logic) |
+| F12 | The latch key is set in `offkey.toml`; `none` disables it | `tests/test_controller.py`, `scripts/offkey.py` | Partly verified |
 | F8 | Only keyboard codes 1–248 are accepted; button codes are rejected | `tests/test_protocol_and_keymap.py` | Verified |
 
 ## 2. Fail-safe

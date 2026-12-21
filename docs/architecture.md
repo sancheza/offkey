@@ -84,8 +84,11 @@ Release writes `EV_KEY` value 0 for every held key, newest first, then one `SYN_
 | State | Behavior |
 |---|---|
 | Disarmed | Nothing is forwarded; every key reaches Mac applications |
-| Armed | Every key except the toggle and panic chords goes to the Pi and is hidden from the Mac |
-| Keys already held when arming | Their release reaches the Mac, so the Mac never sees an unmatched press |
+| Armed | Every key except the toggle chord, the panic chord and the latch key goes to the Pi and is hidden from the Mac |
+| Paused | Armed, with keys staying on the Mac. A tap of the latch key switches between Armed and Paused. Pausing releases every key held on the Pi. The toggle chord disarms from either state |
+| Latch key tap | Press and release with no other key between. While Armed the press is held back from both the Mac and the Pi until it is known to be a tap or a modifier. While Paused it passes to the Mac |
+| Latch key with another key | While Armed, the sender sends the latch key press to the Pi, then the other key. While Paused, both stay on the Mac |
+| Keys already held when arming or resuming | Their release reaches the Mac, so the Mac never sees an unmatched press |
 | Chord keys | The final chord key (press and release) is consumed; modifiers pressed first are forwarded while armed and released on disarm |
 | Link lost | The controller disarms immediately; the client reconnects in the background and stays disarmed |
 | Auto-repeat | macOS repeat events for forwarded keys are dropped; the Pi's kernel repeats because the virtual keyboard enables `EV_REP` |

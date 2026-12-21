@@ -13,6 +13,7 @@ Forward a Mac keyboard to a headless Raspberry Pi over Wi-Fi. The Pi receives ea
 - Encrypted, authenticated link (pre-shared key, ChaCha20-Poly1305).
 - Every held key is released within 3 seconds when the sender crashes, disconnects or goes silent.
 - Toggle chord (Control+Option+Command+K) arms and disarms forwarding; a panic chord releases everything.
+- A tap of Right Option (configurable) switches between sending to the Pi and typing on the Mac while armed.
 - Round-trip latency percentiles from the sender.
 
 ## 2. Quick start
