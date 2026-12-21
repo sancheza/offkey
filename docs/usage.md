@@ -335,6 +335,7 @@ Chord names: `ctrl`, `shift`, `alt`, `meta` (either side), or a key from `core/k
 | both | `--config`, `--port`, `--psk-file`, `--log-level` | Configuration overrides and log level |
 | `offkey` | `--host` | Pi address |
 | `offkey` | `--pair`, `--pair-port` | Pair with the Pi using the 6-digit code; pairing port |
+| `ensure_env.py` | `--repo`, `--check`, `--wait` | Folder to repair; check only; seconds to retry while the network is down |
 | `offkey` | `--plain` | Print log lines instead of the full-screen interface |
 | `offkey` | `--init-key PATH`, `--dry-run` | Create a key file; preview |
 | `offkey` | `--stats-interval N` | Seconds between latency summaries (default 60, 0 disables) |
@@ -348,7 +349,7 @@ Chord names: `ctrl`, `shift`, `alt`, `meta` (either side), or a key from `core/k
 | `Cannot create the keyboard event tap` | Missing Input Monitoring or Accessibility grant | Step 5; restart `offkey` |
 | `Windows refused the keyboard hook` | The hook could not be installed | Start `offkey` from a normal desktop terminal, not a service or SSH session |
 | `cannot open /dev/uinput` | Module not loaded or no device access | Part 1, Raspberry Pi OS, Step 2, tasks 2–3; run as user `offkey` |
-| 🎮 Batocera: `offkeyd is stopped` after an update; the service log says `the Python environment ... does not work` (or `No module named 'core'`) | The system Python changed, so `.venv` no longer finds its packages | On the target: `cd /userdata/system/offkey && rm -rf .venv && python3 -m venv .venv`, then `.venv/bin/python -m pip install cryptography spake2` and `.venv/bin/python -m pip install --no-deps -e .`, then `batocera-services restart offkeyd` |
+| `offkeyd is stopped` after an update, and the log ends with `error: could not install the packages` | The system Python changed and the rebuild could not reach the package index | Restore the network, then run `python3 scripts/ensure_env.py --repo <install folder>` (Batocera: `/userdata/system/offkey`; Raspberry Pi OS: `/opt/offkey`) and restart the service |
 | `systemctl: command not found` | The target is not Raspberry Pi OS (for example Batocera) | Use the 🎮 Batocera block in Part 1 |
 | `connect ... failed` repeating | Pi unreachable, wrong port, or different key | `systemctl status offkeyd`; compare the key files |
 | `... is readable by others` | Key file permissions | `chmod 600 <file>` |

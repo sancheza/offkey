@@ -19,6 +19,7 @@ How the sender and the daemon work and what they put on the network and the disk
 | Client | `core/client.py` | Connection, reconnect, send queue, heartbeat, latency samples |
 | Secure channel | `core/secure_channel.py` | Handshake, encryption, framing |
 | Protocol | `core/protocol.py` | 16-byte message format and validation |
+| Environment repair | `scripts/ensure_env.py` | Standard library only; checks `.venv` and rebuilds it after a system Python change; run by the service before every start |
 | Daemon CLI | `scripts/offkeyd.py` | Parses configuration, opens the virtual keyboard, runs the server |
 | Daemon | `core/daemon.py` | Accepts connections, enforces one session, applies keys, releases held keys |
 | Key tracker | `core/key_state.py` | Set of keys currently held |

@@ -30,6 +30,7 @@ Each requirement has an ID. **Status** is `Verified` (tested), `Partly verified`
 | R1 | All held keys are released on socket close, abrupt sender death, heartbeat timeout (3 s default), `BYE`, `RELEASE_ALL`, replacement or daemon shutdown | `tests/test_daemon.py` | Verified (fake device) |
 | R2 | No stuck modifiers after `SIGKILL` of `offkey` | Hold Shift while armed, `kill -9`, observe the Pi | Not verified |
 | R3 | A stale sequence number never re-asserts a released key | `tests/test_daemon.py` | Verified |
+| R5 | After a system update replaces the Python, the target rebuilds its environment and starts `offkeyd` without manual steps | `tests/test_ensure_env.py`; Batocera 2026-12-21: environment broken on purpose, service restarted, rebuilt and listening in about 20 s; Mac: no-network failure message and later recovery. Not verified: the systemd unit (`ExecStartPre=+`) on Raspberry Pi OS, and a real operating system update | Partly verified |
 | R4 | The Mac keyboard returns to local control when the link drops | `tests/test_controller.py` | Verified (logic) |
 
 ## 3. Security
