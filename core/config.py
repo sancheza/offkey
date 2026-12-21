@@ -1,5 +1,6 @@
 """TOML configuration loading for offkey and offkeyd."""
 
+import json
 import tomllib
 from typing import Any, Dict, Optional
 
@@ -22,6 +23,11 @@ def get(config: Dict[str, Any], section: str, key: str, default: Any) -> Any:
     return config.get(section, {}).get(key, default)
 
 
+def _quote(value: str) -> str:
+    """A TOML basic string; backslashes in Windows paths are escaped."""
+    return json.dumps(value, ensure_ascii=False)
+
+
 def write_sender_config(path: str, host: str, port: int, psk_file: str) -> bool:
     """Create a sender config file if none exists. Returns True if written."""
     import os  # pylint: disable=import-outside-toplevel
@@ -29,8 +35,8 @@ def write_sender_config(path: str, host: str, port: int, psk_file: str) -> bool:
     if os.path.exists(path):
         return False
     os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
-    text = (f'[target]\nhost = "{host}"\nport = {port}\n\n'
-            f'[security]\npsk_file = "{psk_file}"\n\n'
+    text = (f"[target]\nhost = {_quote(host)}\nport = {port}\n\n"
+            f"[security]\npsk_file = {_quote(psk_file)}\n\n"
             '[keys]\nlatch = "rightalt"\n')
     with open(path, "w", encoding="utf-8") as handle:
         handle.write(text)

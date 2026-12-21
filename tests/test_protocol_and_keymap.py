@@ -102,3 +102,14 @@ def test_windows_plain_codes_are_all_valid_keys():
         code = keymap.windows_to_linux(scan, False, 0)
         if code is not None:
             assert protocol.MIN_KEY_CODE <= code <= protocol.MAX_KEY_CODE
+
+
+def test_sender_config_round_trips_windows_paths(tmp_path):
+    from core import config
+    path = str(tmp_path / "offkey.toml")
+    key = r"C:\Users\aaron\offkey\psk"
+    assert config.write_sender_config(path, "pi.local", 7878, key) is True
+    loaded = config.load(path)
+    assert loaded["security"]["psk_file"] == key
+    assert loaded["target"]["host"] == "pi.local"
+    assert config.write_sender_config(path, "other", 1, key) is False
