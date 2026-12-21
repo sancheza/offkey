@@ -1,0 +1,4 @@
+cryptography>=42
+pyobjc-framework-Quartz>=10; sys_platform == "darwin"
+evdev>=1.7; sys_platform == "linux"
+pytest>=8

@@ -1,0 +1,33 @@
+name: Documentation issue
+description: A step is wrong, confusing or missing in the documents
+labels: ["documentation"]
+body:
+  - type: dropdown
+    id: document
+    attributes:
+      label: Which document?
+      options:
+        - README.md
+        - docs/overview.md
+        - docs/requirements.md
+        - docs/architecture.md
+        - docs/usage.md
+        - docs/adr/
+        - Not sure
+    validations:
+      required: true
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: What is wrong or missing?
+      description: Name the section or step.
+    validations:
+      required: true
+
+  - type: textarea
+    id: suggestion
+    attributes:
+      label: Suggested fix
+    validations:
+      required: false

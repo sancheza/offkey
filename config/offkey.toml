@@ -1,0 +1,13 @@
+[target]
+host = "pi.local"
+port = 7878
+
+[security]
+psk_file = "~/.config/offkey/psk"
+
+[keys]
+toggle = ["ctrl", "alt", "meta", "k"]
+panic = ["ctrl", "alt", "meta", "esc"]
+
+[timing]
+heartbeat_s = 1.0

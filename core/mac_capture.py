@@ -1,0 +1,129 @@
+"""System-wide keyboard capture on macOS through a CGEventTap."""
+
+# pyobjc creates the Quartz attributes at import time, so pylint cannot see them.
+# pylint: disable=no-member
+
+import logging
+from typing import Callable, Optional
+
+import Quartz
+
+from core import keymap
+
+LOG = logging.getLogger("offkey")
+
+# Modifier keycode -> (device-specific flag bit, generic flag mask).
+# Device bits distinguish left from right (IOLLEvent.h NX_DEVICE*KEYMASK).
+_MODIFIERS = {
+    55: (0x00000008, Quartz.kCGEventFlagMaskCommand),    # left command
+    54: (0x00000010, Quartz.kCGEventFlagMaskCommand),    # right command
+    56: (0x00000002, Quartz.kCGEventFlagMaskShift),      # left shift
+    60: (0x00000004, Quartz.kCGEventFlagMaskShift),      # right shift
+    58: (0x00000020, Quartz.kCGEventFlagMaskAlternate),  # left option
+    61: (0x00000040, Quartz.kCGEventFlagMaskAlternate),  # right option
+    59: (0x00000001, Quartz.kCGEventFlagMaskControl),    # left control
+    62: (0x00002000, Quartz.kCGEventFlagMaskControl),    # right control
+}
+_CAPS_LOCK = 57
+_DEVICE_BITS = 0x1 | 0x2 | 0x4 | 0x8 | 0x10 | 0x20 | 0x40 | 0x2000
+
+
+class CapturePermissionError(Exception):
+    """Input Monitoring or Accessibility access is missing."""
+
+
+class Capture:
+    """Runs a CGEventTap and reports key transitions.
+
+    macOS auto-repeat events are dropped for keys being forwarded.
+    """
+
+    def __init__(self, on_key: Callable[[int, bool], bool],
+                 is_forwarding: Callable[[int], bool]) -> None:
+        """Args:
+            on_key: called per transition; returns True to suppress it.
+            is_forwarding: returns True while a key is being sent to the Pi.
+        """
+        self._on_key = on_key
+        self._is_forwarding = is_forwarding
+        self._tap = None
+        self._source = None
+        self._stopping = False
+
+    def start(self) -> None:
+        """Create the tap.
+
+        Raises:
+            CapturePermissionError: If macOS refuses the tap.
+        """
+        if not Quartz.CGPreflightListenEventAccess():
+            Quartz.CGRequestListenEventAccess()
+        mask = (Quartz.CGEventMaskBit(Quartz.kCGEventKeyDown)
+                | Quartz.CGEventMaskBit(Quartz.kCGEventKeyUp)
+                | Quartz.CGEventMaskBit(Quartz.kCGEventFlagsChanged))
+        self._tap = Quartz.CGEventTapCreate(
+            Quartz.kCGSessionEventTap, Quartz.kCGHeadInsertEventTap,
+            Quartz.kCGEventTapOptionDefault, mask, self._callback, None)
+        if self._tap is None:
+            raise CapturePermissionError(
+                "Cannot create the keyboard event tap. Grant this terminal (or the "
+                "app running offkey) access in System Settings > Privacy & Security "
+                "> Input Monitoring and > Accessibility, then start offkey again.")
+        self._source = Quartz.CFMachPortCreateRunLoopSource(None, self._tap, 0)
+        Quartz.CFRunLoopAddSource(
+            Quartz.CFRunLoopGetCurrent(), self._source, Quartz.kCFRunLoopCommonModes)
+        Quartz.CGEventTapEnable(self._tap, True)
+
+    def run(self) -> None:
+        """Run the event loop until `stop` is called.
+
+        The loop returns to Python every 0.2 s so signal handlers run.
+        """
+        while not self._stopping:
+            Quartz.CFRunLoopRunInMode(Quartz.kCFRunLoopDefaultMode, 0.2, False)
+
+    def stop(self) -> None:
+        """Stop the event loop (safe to call from a signal handler)."""
+        self._stopping = True
+
+    def _callback(self, _proxy, event_type, event, _refcon):
+        if event_type in (Quartz.kCGEventTapDisabledByTimeout,
+                          Quartz.kCGEventTapDisabledByUserInput):
+            LOG.warning("event tap was disabled by macOS; re-enabling")
+            Quartz.CGEventTapEnable(self._tap, True)
+            return event
+
+        mac_code = Quartz.CGEventGetIntegerValueField(
+            event, Quartz.kCGKeyboardEventKeycode)
+        keyboard_type = Quartz.CGEventGetIntegerValueField(
+            event, Quartz.kCGKeyboardEventKeyboardType)
+        code = keymap.mac_to_linux(mac_code, keyboard_type)
+
+        if event_type == Quartz.kCGEventFlagsChanged:
+            return self._modifier(event, mac_code, code)
+
+        if Quartz.CGEventGetIntegerValueField(event, Quartz.kCGKeyboardEventAutorepeat):
+            # The Pi's kernel generates repeats for held keys.
+            if code is not None and self._is_forwarding(code):
+                return None
+            return event
+        if code is None:
+            return event
+        down = event_type == Quartz.kCGEventKeyDown
+        return None if self._on_key(code, down) else event
+
+    def _modifier(self, event, mac_code: int, code: Optional[int]):
+        if code is None:
+            return event
+        flags = Quartz.CGEventGetFlags(event)
+        if mac_code == _CAPS_LOCK:
+            # Caps Lock reports one event per toggle: send a press and release.
+            suppress = self._on_key(code, True)
+            self._on_key(code, False)
+            return None if suppress else event
+        bit, generic = _MODIFIERS[mac_code]
+        if flags & _DEVICE_BITS:
+            down = bool(flags & bit)
+        else:
+            down = bool(flags & generic)
+        return None if self._on_key(code, down) else event

@@ -1,0 +1,16 @@
+.venv/
+__pycache__/
+*.egg-info/
+.pytest_cache/
+
+# Pre-shared keys and other secrets (dev ADR 0024)
+*.psk
+*.key
+*.token
+.env
+.env.*
+!.env.example
+
+# Private files (never commit internal/sensitive docs or configs)
+private-*
+priv-*

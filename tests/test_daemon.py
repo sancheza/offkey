@@ -1,0 +1,141 @@
+import socket
+import time
+
+import pytest
+
+from core import protocol, secure_channel
+from core.daemon import Daemon
+from tests.fakes import FakeSink
+
+PSK = secure_channel.hashlib.sha256(b"test").digest()
+
+
+@pytest.fixture
+def running():
+    sink = FakeSink()
+    daemon = Daemon(sink, PSK, timeout_s=0.6)
+    daemon.listen("127.0.0.1", 0)
+    import threading
+    threading.Thread(target=daemon.serve_forever, daemon=True).start()
+    yield daemon, sink
+    daemon.stop()
+
+
+def connect(daemon, psk=PSK):
+    sock = socket.create_connection(("127.0.0.1", daemon.port), timeout=3)
+    sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+    return secure_channel.connect_handshake(sock, psk)
+
+
+def key(seq, code, down):
+    return protocol.Message(protocol.KEY, seq, code,
+                            protocol.DOWN if down else protocol.UP, 0)
+
+
+def wait_for(predicate, timeout=3.0):
+    end = time.time() + timeout
+    while time.time() < end:
+        if predicate():
+            return True
+        time.sleep(0.01)
+    return False
+
+
+def test_key_events_reach_sink(running):
+    daemon, sink = running
+    ch = connect(daemon)
+    ch.send(key(1, 30, True))
+    ch.send(key(2, 30, False))
+    assert wait_for(lambda: len(sink.events) == 2)
+    assert sink.events == [("down", 30), ("up", 30)]
+    ch.close()
+
+
+def test_wrong_psk_is_rejected(running):
+    daemon, sink = running
+    with pytest.raises((secure_channel.ChannelClosed, secure_channel.AuthenticationError)):
+        connect(daemon, psk=b"\x01" * 32)
+    assert sink.events == []
+
+
+def test_abrupt_disconnect_releases_keys(running):
+    daemon, sink = running
+    ch = connect(daemon)
+    ch.send(key(1, 29, True))
+    ch.send(key(2, 30, True))
+    assert wait_for(lambda: len(sink.events) == 2)
+    ch._sock.close()  # no goodbye: simulates SIGKILL of the sender
+    assert wait_for(lambda: ("up", 29) in sink.events and ("up", 30) in sink.events)
+
+
+def test_heartbeat_timeout_releases_keys(running):
+    daemon, sink = running
+    ch = connect(daemon)
+    ch.send(key(1, 42, True))
+    assert wait_for(lambda: sink.events == [("down", 42)])
+    # Socket stays open but silent.
+    assert wait_for(lambda: ("up", 42) in sink.events, timeout=3)
+    ch.close()
+
+
+def test_ping_gets_pong_and_keeps_session(running):
+    daemon, sink = running
+    ch = connect(daemon)
+    ch.send(key(1, 30, True))
+    for i in range(2, 8):
+        ch.send(protocol.Message(protocol.PING, i, 0, 0, i))
+        reply = ch.recv()
+        assert reply.type == protocol.PONG and reply.ts_us == i
+        time.sleep(0.2)
+    assert ("up", 30) not in sink.events  # 1.2 s elapsed, > timeout, still alive
+    ch.close()
+
+
+def test_new_session_replaces_old_and_releases_its_keys(running):
+    daemon, sink = running
+    first = connect(daemon)
+    first.send(key(1, 29, True))
+    assert wait_for(lambda: sink.events == [("down", 29)])
+    second = connect(daemon)
+    assert wait_for(lambda: ("up", 29) in sink.events)
+    second.send(key(1, 30, True))
+    assert wait_for(lambda: ("down", 30) in sink.events)
+    second.close()
+
+
+def test_stale_sequence_is_ignored(running):
+    daemon, sink = running
+    ch = connect(daemon)
+    ch.send(key(5, 30, True))
+    ch.send(key(3, 31, True))
+    ch.send(key(6, 30, False))
+    assert wait_for(lambda: len(sink.events) == 2)
+    assert sink.events == [("down", 30), ("up", 30)]
+    ch.close()
+
+
+def test_release_all_message(running):
+    daemon, sink = running
+    ch = connect(daemon)
+    ch.send(key(1, 29, True))
+    ch.send(protocol.Message(protocol.RELEASE_ALL, 2, 0, 0, 0))
+    assert wait_for(lambda: ("up", 29) in sink.events)
+    ch.close()
+
+
+def test_invalid_code_ends_session_and_releases(running):
+    daemon, sink = running
+    ch = connect(daemon)
+    ch.send(key(1, 29, True))
+    assert wait_for(lambda: sink.events == [("down", 29)])
+    ch.send(protocol.Message(protocol.KEY, 2, 300, protocol.DOWN, 0))
+    assert wait_for(lambda: ("up", 29) in sink.events)
+    ch._sock.close()
+
+
+def test_bye_releases_keys(running):
+    daemon, sink = running
+    ch = connect(daemon)
+    ch.send(key(1, 29, True))
+    ch.send(protocol.Message(protocol.BYE, 2, 0, 0, 0))
+    assert wait_for(lambda: ("up", 29) in sink.events)

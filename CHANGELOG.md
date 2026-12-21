@@ -1,0 +1,15 @@
+# Changelog
+
+Format: [Keep a Changelog](https://keepachangelog.com/en/2.0.0/). Versions follow [Semantic Versioning](https://semver.org/).
+
+## Unreleased
+
+## 0.1.0 - 2026-12-21
+
+### Added
+
+- `offkey` macOS sender: system-wide key capture, arm/disarm and panic chords, reconnect, round-trip latency summary.
+- `offkeyd` Raspberry Pi daemon: virtual keyboard through `/dev/uinput`, one session at a time, key release on disconnect, timeout, replacement or shutdown.
+- Encrypted, authenticated link with a pre-shared key (ChaCha20-Poly1305).
+- systemd unit, udev rule and module-load file for the Pi.
+- Documentation: overview, requirements, architecture, usage and a decision record.

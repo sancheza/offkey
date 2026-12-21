@@ -1,0 +1,10 @@
+# Versions CI installs (pip install -c constraints.txt). Regenerate with:
+#   .venv/bin/pip freeze | grep -iv "pyobjc\|offkey\|pylint\|astroid\|isort\|mccabe\|dill\|platformdirs\|tomlkit"
+cffi==2.1.1
+cryptography==51.0.1
+iniconfig==2.3.1
+packaging==26.4
+pluggy==1.7.0
+pycparser==3.12
+Pygments==2.21.0
+pytest==9.2.0

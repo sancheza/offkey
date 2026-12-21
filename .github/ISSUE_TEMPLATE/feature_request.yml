@@ -1,0 +1,26 @@
+name: Feature request
+description: Suggest a change or an addition
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: What should offkey do?
+    validations:
+      required: true
+
+  - type: textarea
+    id: motivation
+    attributes:
+      label: Why would this help?
+      description: The task you are trying to do and what blocks it today.
+    validations:
+      required: false
+
+  - type: textarea
+    id: details
+    attributes:
+      label: Extra details
+      description: Links, workarounds you tried, other tools you compared.
+    validations:
+      required: false

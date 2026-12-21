@@ -1,0 +1,58 @@
+name: Bug report
+description: Something does not work as described
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Do not paste the pre-shared key file or its contents.
+
+  - type: dropdown
+    id: part
+    attributes:
+      label: Which program shows the problem?
+      options:
+        - offkey (Mac sender)
+        - offkeyd (Raspberry Pi daemon)
+        - Both or not sure
+    validations:
+      required: true
+
+  - type: input
+    id: versions
+    attributes:
+      label: Versions
+      description: Output of `offkey.py -v` and `offkeyd.py -v`, the macOS version, and the Raspberry Pi model and OS release.
+    validations:
+      required: true
+
+  - type: textarea
+    id: what_happened
+    attributes:
+      label: What happened?
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect?
+    validations:
+      required: false
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Numbered steps, starting from a running `offkeyd`.
+    validations:
+      required: false
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Log output
+      description: Output of `offkey` and of `journalctl -u offkeyd`. Key codes are not logged.
+      render: shell
+    validations:
+      required: false

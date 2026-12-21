@@ -1,0 +1,126 @@
+# offkey architecture
+
+How the sender and the daemon work and what they put on the network and the disk.
+
+## 1. Components
+
+| Component | File | Role |
+|---|---|---|
+| Sender CLI | `scripts/offkey.py` | Parses configuration, wires the pieces, runs the capture loop |
+| Capture | `core/mac_capture.py` | `CGEventTap` on key down, key up and modifier changes; hides forwarded events from the Mac |
+| Key map | `core/keymap.py` | macOS virtual keycode to Linux `KEY_*` code |
+| Controller | `core/controller.py` | Arm/disarm state, chord detection, which events are forwarded |
+| Client | `core/client.py` | Connection, reconnect, send queue, heartbeat, latency samples |
+| Secure channel | `core/secure_channel.py` | Handshake, encryption, framing |
+| Protocol | `core/protocol.py` | 16-byte message format and validation |
+| Daemon CLI | `scripts/offkeyd.py` | Parses configuration, opens the virtual keyboard, runs the server |
+| Daemon | `core/daemon.py` | Accepts connections, enforces one session, applies keys, releases held keys |
+| Key tracker | `core/key_state.py` | Set of keys currently held |
+| Virtual keyboard | `core/uinput_sink.py` | `/dev/uinput` device through `python-evdev` |
+
+## 2. Data flow
+
+```
+Mac                                                  Raspberry Pi
+CGEventTap -> Controller -> Client -> TCP (encrypted) -> Daemon -> /dev/uinput -> kernel input
+                 |                                        |
+          arm / disarm                          held-key set, release on end
+```
+
+1. The tap reports each key transition with the macOS keycode.
+2. The key map converts it to a Linux code; keys without a Linux code pass through to the Mac.
+3. The controller forwards the event when armed and hides it from the Mac.
+4. The client queues the message; one writer thread assigns sequence numbers and sends.
+5. The daemon decrypts, validates, updates the held-key set, writes `EV_KEY` and `SYN_REPORT`.
+
+## 3. Wire protocol
+
+**Handshake**
+
+| Step | Direction | Content |
+|---|---|---|
+| 1 | Client to server | `OFK1` + 16-byte random nonce |
+| 2 | Server to client | 16-byte random nonce |
+| 3 | Both | Two 32-byte keys from HKDF-SHA256 (salt = both nonces, input = pre-shared key, info `offkey c2s` / `offkey s2c`) |
+| 4 | Client to server | Encrypted `HELLO` (protocol version 1) |
+| 5 | Server to client | Encrypted `HELLO` |
+
+A wrong key fails the tag check at step 4 and the server closes the socket.
+
+**Frame:** `u16` little-endian length, then ChaCha20-Poly1305 ciphertext. The AEAD nonce is a per-direction frame counter, so replayed, dropped or reordered frames fail authentication. Each frame carries one message.
+
+**Message** (16 bytes, little-endian)
+
+| Field | Type | Meaning |
+|---|---|---|
+| `type` | u8 | `HELLO` 0, `KEY` 1, `PING` 2, `PONG` 3, `RELEASE_ALL` 4, `BYE` 5 |
+| `seq` | u32 | Starts at 1 per session; must increase |
+| `code` | u16 | Linux key code, 1–248 |
+| `state` | u8 | `UP` 0, `DOWN` 1 |
+| `ts_us` | u64 | Sender monotonic clock, microseconds; `PONG` echoes it |
+
+TCP uses `TCP_NODELAY`. One event is one frame.
+
+## 4. Sessions and key release
+
+One session is active at a time. The daemon keeps one held-key set for the virtual keyboard.
+
+| Trigger | Result |
+|---|---|
+| Socket closed or reset | Release all held keys |
+| No frame for the timeout (3 s default) | Release all held keys |
+| `BYE` | Release all held keys |
+| `RELEASE_ALL` | Release all held keys; session continues |
+| Authentication, protocol or key-range error | Release all held keys, close session |
+| New authenticated connection | Close the old session, release its keys, then start the new one |
+| Daemon shutdown | Close the session, release all held keys |
+| `down` for a held key, `up` for a released key | Ignored |
+| `seq` not greater than the last accepted | Dropped |
+
+Release writes `EV_KEY` value 0 for every held key, newest first, then one `SYN_REPORT`.
+
+## 5. Arming and the local keyboard
+
+| State | Behavior |
+|---|---|
+| Disarmed | Nothing is forwarded; every key reaches Mac applications |
+| Armed | Every key except the toggle and panic chords goes to the Pi and is hidden from the Mac |
+| Keys already held when arming | Their release reaches the Mac, so the Mac never sees an unmatched press |
+| Chord keys | The final chord key (press and release) is consumed; modifiers pressed first are forwarded while armed and released on disarm |
+| Link lost | The controller disarms immediately; the client reconnects in the background and stays disarmed |
+| Auto-repeat | macOS repeat events for forwarded keys are dropped; the Pi's kernel repeats because the virtual keyboard enables `EV_REP` |
+| Caps Lock | macOS reports one event per toggle; the sender sends a press and release |
+
+The client sends a heartbeat `PING` every second. It treats five missed intervals as a lost link.
+
+## 6. Key mapping
+
+Defined in `core/keymap.py`. Command maps to Meta (Linux Super), Option to Alt, Delete to Backspace, Forward Delete to Delete.
+
+| Case | Mapping |
+|---|---|
+| ANSI keyboard, keycode 50 | `KEY_GRAVE` |
+| ISO keyboard (type 41), keycode 10 | `KEY_GRAVE` |
+| ISO keyboard, keycode 50 | `KEY_102ND` |
+| Fn, media keys | Not forwarded |
+
+## 7. Threads
+
+| Program | Thread | Work |
+|---|---|---|
+| `offkey` | Main | Event tap run loop (wakes every 0.2 s for signals) |
+| `offkey` | Connection | Connect, reconnect, receive `PONG`s |
+| `offkey` | Writer | Assign `seq`, encrypt, send |
+| `offkey` | Heartbeat | Queue `PING` |
+| `offkeyd` | Accept | Accept sockets |
+| `offkeyd` | Session (one per connection) | Handshake and message loop; the active one writes to the device under a lock |
+
+## 8. Files and network
+
+| Item | Detail |
+|---|---|
+| Key file (both hosts) | Hex pre-shared key, mode 600 |
+| Configuration | `offkey.toml` (Mac), `offkeyd.toml` (Pi) |
+| Network | TCP port 7878 (configurable), Mac to Pi |
+| Device | `/dev/uinput`, virtual keyboard named `offkeyd virtual keyboard` |
+| Logs | Standard output (journal under systemd); key codes are not logged |

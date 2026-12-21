@@ -1,0 +1,58 @@
+# offkey
+
+Forward a Mac keyboard to a headless Raspberry Pi over Wi-Fi. The Pi receives each key through `/dev/uinput` as a physical USB keyboard: consoles, login prompts and evdev programs work with no desktop.
+
+| Part | Runs on | Entry point |
+|---|---|---|
+| `offkey` | macOS (Apple Silicon) | `scripts/offkey.py` |
+| `offkeyd` | Raspberry Pi | `scripts/offkeyd.py` |
+
+## 1. Features
+
+- Press, release and held-modifier chords, with kernel auto-repeat on the Pi.
+- Encrypted, authenticated link (pre-shared key, ChaCha20-Poly1305).
+- Every held key is released within 3 seconds when the sender crashes, disconnects or goes silent.
+- Toggle chord (Control+Option+Command+K) arms and disarms forwarding; a panic chord releases everything.
+- Round-trip latency percentiles from the sender.
+
+## 2. Quick start
+
+```
+python3 -m venv .venv && .venv/bin/pip install -r requirements.txt && .venv/bin/pip install -e .
+.venv/bin/python scripts/offkey.py --init-key ~/.config/offkey/psk
+.venv/bin/python scripts/offkey.py --config config/offkey.toml
+```
+
+Pi setup and macOS permissions: [docs/usage.md](docs/usage.md).
+
+## 3. Documentation
+
+| Document | Content |
+|---|---|
+| [docs/overview.md](docs/overview.md) | Purpose, scenarios, comparison with other tools, operating limits |
+| [docs/requirements.md](docs/requirements.md) | Technical requirements and verification status |
+| [docs/architecture.md](docs/architecture.md) | Components, wire protocol, key release rules, key mapping |
+| [docs/usage.md](docs/usage.md) | Getting started, daily use, configuration, troubleshooting |
+| [docs/adr/](docs/adr/README.md) | Design decisions |
+
+## 4. Files written outside the repo
+
+| File | Written by | Purpose |
+|---|---|---|
+| Pre-shared key file at the path given to `--init-key` | `offkey.py --init-key` | Shared secret, mode 600. Name it to match `*.psk` or `*.key`; the repo's `.gitignore` ignores both patterns. `--init-key` warns when the path is inside an unignored git work tree. |
+
+`offkeyd` writes no files; its logs go to standard output. The Pi setup in [docs/usage.md](docs/usage.md) installs system files (`/etc/offkey/`, a udev rule, a systemd unit, a module-load file).
+
+## 5. Tests and CI
+
+```
+.venv/bin/python -m pytest
+```
+
+CI (`.github/workflows/tests.yml`) runs the same command on Python 3.11 for every push to `main` and every pull request that changes more than documentation. A green run means the unit and loopback tests pass. It does not exercise macOS key capture or `/dev/uinput`; see [docs/requirements.md](docs/requirements.md).
+
+[![tests](https://github.com/sancheza/offkey/actions/workflows/tests.yml/badge.svg)](https://github.com/sancheza/offkey/actions/workflows/tests.yml)
+
+## 6. License
+
+[PolyForm Noncommercial 1.0.0](LICENSE).

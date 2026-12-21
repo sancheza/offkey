@@ -1,0 +1,20 @@
+[Unit]
+Description=offkeyd virtual keyboard daemon
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=offkey
+Group=offkey
+ExecStart=/opt/offkey/.venv/bin/python /opt/offkey/scripts/offkeyd.py --config /etc/offkey/offkeyd.toml
+Restart=on-failure
+RestartSec=2
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+DeviceAllow=/dev/uinput rw
+DevicePolicy=closed
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,8 @@
+[server]
+listen = "0.0.0.0"
+port = 7878
+timeout_s = 3.0
+device_name = "offkeyd virtual keyboard"
+
+[security]
+psk_file = "/etc/offkey/psk"
