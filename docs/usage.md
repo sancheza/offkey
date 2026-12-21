@@ -4,29 +4,34 @@ Install, configure and operate `offkey` (Mac) and `offkeyd` (Raspberry Pi).
 
 ## 1. Prerequisites
 
-| Item | Requirement |
-|---|---|
-| Mac | macOS on Apple Silicon, Python 3.11+ |
-| Pi | Raspberry Pi OS with Python 3.11+, `sudo` access |
-| Network | Mac reaches the Pi on TCP port 7878 |
+| Item | Requirement | Check |
+|---|---|---|
+| Mac | macOS on Apple Silicon, Python 3.11+, Git | `python3 --version` |
+| Pi | Raspberry Pi OS Bookworm or later, `sudo` access, internet access | `python3 --version` |
+| Network | Mac reaches the Pi on TCP port 7878; SSH from the Mac to the Pi to copy the key | `ssh <pi user>@<pi host> true` |
 
 ## 2. Getting started
 
-### Step 1. Install on both hosts
+### Step 1. Install on the Mac
 
-**Starting Host & Directory:** Mac and Pi, repo root (on the Pi: `/opt/offkey`).
+**Starting Host & Directory:** Mac, the folder that will hold the repo.
 
 ```
+git clone https://github.com/sancheza/offkey.git
+cd offkey
 python3 -m venv .venv
 .venv/bin/pip install -r requirements.txt
 .venv/bin/pip install -e .
+.venv/bin/python scripts/offkey.py -v
 ```
 
-Expected output: pip finishes without errors; `.venv/bin/python scripts/offkey.py -v` prints `offkey 0.1.0` (`offkeyd 0.1.0` for the daemon script).
+```
+offkey 0.1.0
+```
 
 ### Step 2. Create the shared key
 
-**Starting Host & Directory:** Mac, repo root.
+**Starting Host & Directory:** Mac, `offkey/`.
 
 ```
 .venv/bin/python scripts/offkey.py --init-key ~/.config/offkey/psk
@@ -36,14 +41,42 @@ Expected output: pip finishes without errors; `.venv/bin/python scripts/offkey.p
 wrote /Users/<you>/.config/offkey/psk. Copy the same file to the Pi (mode 600).
 ```
 
-Copy the file to the Pi as `/etc/offkey/psk` (owner `offkey`, mode 600).
-
 > [!NOTE]
 > `--dry-run` shows the target path without writing. An existing file is never overwritten.
 
-### Step 3. Set up the Pi
+### Step 3. Install on the Pi
 
-**Starting Host & Directory:** Pi, `/opt/offkey`.
+**Starting Host & Directory:** Pi, any directory.
+
+```
+sudo apt update
+sudo apt install -y git python3-venv python3-dev build-essential evtest
+sudo git clone https://github.com/sancheza/offkey.git /opt/offkey
+sudo chown -R "$USER" /opt/offkey
+cd /opt/offkey
+python3 -m venv .venv
+.venv/bin/pip install -r requirements.txt
+.venv/bin/pip install -e .
+.venv/bin/python scripts/offkeyd.py -v
+```
+
+```
+offkeyd 0.1.0
+```
+
+`build-essential` and `python3-dev` are needed because `python-evdev` is built from source.
+
+### Step 4. Set up the Pi service
+
+**Starting Host & Directory:** Mac, for the `scp` line; then Pi, `/opt/offkey`.
+
+Copy the key to the Pi:
+
+```
+scp ~/.config/offkey/psk <pi user>@<pi host>:/tmp/offkey.psk
+```
+
+On the Pi, run the tasks in order:
 
 | # | Task | Command |
 |---|---|---|
@@ -51,7 +84,7 @@ Copy the file to the Pi as `/etc/offkey/psk` (owner `offkey`, mode 600).
 | 2 | Load `uinput` at boot | `sudo cp systemd/offkey-uinput.conf /etc/modules-load.d/ && sudo modprobe uinput` |
 | 3 | Grant device access | `sudo cp systemd/99-offkey-uinput.rules /etc/udev/rules.d/ && sudo udevadm control --reload && sudo udevadm trigger` |
 | 4 | Install the configuration | `sudo mkdir -p /etc/offkey && sudo cp config/offkeyd.toml /etc/offkey/` |
-| 5 | Install the key | `sudo install -o offkey -g offkey -m 600 <key file> /etc/offkey/psk` |
+| 5 | Install the key | `sudo install -o offkey -g offkey -m 600 /tmp/offkey.psk /etc/offkey/psk && rm /tmp/offkey.psk` |
 | 6 | Start the service | `sudo cp systemd/offkeyd.service /etc/systemd/system/ && sudo systemctl enable --now offkeyd` |
 
 Confirm:
@@ -64,27 +97,38 @@ systemctl is-active offkeyd
 active
 ```
 
+If the state is `failed`, read the reason with `journalctl -u offkeyd -n 20`.
+
 > [!NOTE]
 > Disable Wi-Fi power saving to reduce latency spikes: `sudo iw dev wlan0 set power_save off`.
 
-### Step 4. Grant macOS permissions
+### Step 5. Grant macOS permissions
 
 Add the terminal (or app) that runs `offkey` to **System Settings > Privacy & Security > Input Monitoring** and **Accessibility**. Restart `offkey` afterwards.
 
-### Step 5. Run the sender
+### Step 6. Run the sender
 
-**Starting Host & Directory:** Mac, repo root.
+**Starting Host & Directory:** Mac, `offkey/`.
 
-```
-.venv/bin/python scripts/offkey.py --config config/offkey.toml
-```
+Create the configuration and set the Pi's host name or address:
 
 ```
-INFO connected to pi.local:7878
+mkdir -p ~/.config/offkey
+cp config/offkey.toml ~/.config/offkey/offkey.toml
+```
+
+Edit `host` in `~/.config/offkey/offkey.toml`, then run:
+
+```
+.venv/bin/python scripts/offkey.py --config ~/.config/offkey/offkey.toml
+```
+
+```
+INFO connected to <pi host>:7878
 INFO ready: press the toggle chord to arm
 ```
 
-### Step 6. Verify on the Pi
+### Step 7. Verify on the Pi
 
 **Starting Host & Directory:** Pi, any directory.
 
@@ -162,8 +206,8 @@ Chord names: `ctrl`, `shift`, `alt`, `meta` (either side), or a key from `core/k
 
 | Symptom | Cause | Fix |
 |---|---|---|
-| `Cannot create the keyboard event tap` | Missing Input Monitoring or Accessibility grant | Step 4; restart `offkey` |
-| `cannot open /dev/uinput` | Module not loaded or no device access | Step 3, tasks 2–3; run as user `offkey` |
+| `Cannot create the keyboard event tap` | Missing Input Monitoring or Accessibility grant | Step 5; restart `offkey` |
+| `cannot open /dev/uinput` | Module not loaded or no device access | Step 4, tasks 2–3; run as user `offkey` |
 | `connect ... failed` repeating | Pi unreachable, wrong port, or different key | `systemctl status offkeyd`; compare the key files |
 | `... is readable by others` | Key file permissions | `chmod 600 <file>` |
 | `not connected; cannot arm` | No session | Wait for the `connected` line |

@@ -18,12 +18,12 @@ Forward a Mac keyboard to a headless Raspberry Pi over Wi-Fi. The Pi receives ea
 ## 2. Quick start
 
 ```
+git clone https://github.com/sancheza/offkey.git && cd offkey
 python3 -m venv .venv && .venv/bin/pip install -r requirements.txt && .venv/bin/pip install -e .
 .venv/bin/python scripts/offkey.py --init-key ~/.config/offkey/psk
-.venv/bin/python scripts/offkey.py --config config/offkey.toml
 ```
 
-Pi setup and macOS permissions: [docs/usage.md](docs/usage.md).
+Pi install and service setup, macOS permissions, configuration and first run: [docs/usage.md](docs/usage.md).
 
 ## 3. Documentation
 
