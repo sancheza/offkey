@@ -40,3 +40,23 @@ Include:
 | Logging | Key codes are never logged. |
 
 Details: [docs/architecture.md](docs/architecture.md).
+
+## 5. Threat Model
+
+| Assumption | Detail |
+|:--- |:--- |
+| Network | A home network. Ports 7878 (keys) and 7879 (pairing, open only while pairing) are reachable from the local network and are not forwarded from the internet. |
+| Attacker | A device on the same network that can read, replay, change or inject traffic, and can open connections to the Pi. |
+| Not covered | An attacker who holds the key file, or controls the Mac, Windows PC or Pi. |
+
+## 6. Known Limitations
+
+Status: **Deferred** means the owner decided not to change it now; **Accepted** means the behavior stays as designed. Decisions and reasons: [repo ADR 0007](docs/adr/0007-security-review-decisions.md).
+
+| # | Limitation | Effect | Status |
+|:--- |:--- |:--- |:--- |
+| 1 | No forward secrecy: session keys derive only from the pre-shared key and two nonces. | Recorded traffic can be decrypted later by anyone who obtains the key file. | Deferred |
+| 2 | No limit on unauthenticated connections: each uses a thread until the 5-second handshake timeout. | A device on the network can hold the Pi's threads and stall new connections while it keeps connecting. Keystrokes stay protected. | Deferred |
+| 3 | Frame timing is visible: every frame is the same size, but frames are sent when keys are pressed. | An observer can see when and how fast typing happens, not which keys. | Accepted |
+| 4 | Three wrong pairing codes close the pairing window. | A device on the network can block pairing; it cannot complete pairing without the code. | Accepted |
+| 5 | The Windows sender does not check key file permissions. | The key file relies on the permissions of the user profile folder. | Accepted |

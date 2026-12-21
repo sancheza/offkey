@@ -16,7 +16,7 @@ python3 -m venv .venv
 Expected output ends with:
 
 ```
-44 passed
+N passed
 ```
 
 ## 2. Repository Layout

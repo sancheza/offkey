@@ -1,6 +1,6 @@
 # offkey technical requirements
 
-Each requirement has an ID. **Status** is `Verified` (tested), `Partly verified` or `Not verified`, with the evidence in **Check**.
+Each requirement has an ID. **Status** is `Verified` (tested), `Partly verified`, `Not verified` or `Deferred` (decided not to build yet), with the evidence in **Check**.
 
 ## 1. Functional
 
@@ -42,6 +42,8 @@ Each requirement has an ID. **Status** is `Verified` (tested), `Partly verified`
 | S6 | Pairing derives the key from a 6-digit code with SPAKE2; an eavesdropper cannot test guesses offline | `tests/test_pairing.py` | Verified (loopback) |
 | S7 | The Pi allows 3 wrong codes and closes the pairing window after 2 minutes | `tests/test_pairing.py` | Verified (loopback) |
 | S8 | A new key takes effect without restarting `offkeyd` | `tests/test_daemon.py` | Verified |
+| S9 | Recorded sessions stay unreadable if the key file leaks later (forward secrecy) | Decrypt a recorded session with the key file | Deferred ([ADR 0007](adr/0007-security-review-decisions.md)) |
+| S10 | The Pi limits connections that have not authenticated | Open many idle connections; count threads | Deferred ([ADR 0007](adr/0007-security-review-decisions.md)) |
 | S4 | Key files with group or other permissions are refused | `scripts/offkey.py`, `scripts/offkeyd.py` | Not verified |
 | S5 | Logs never contain key codes | Code review | Verified (no key values logged) |
 

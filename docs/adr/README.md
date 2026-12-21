@@ -10,3 +10,4 @@ Decisions specific to `offkey`. Format and lifecycle: dev ADR 0001.
 | [0004](0004-windows-client.md) | Windows sender with a low-level keyboard hook | Accepted |
 | [0005](0005-pairing-with-a-six-digit-code.md) | Pair with a 6-digit code | Accepted |
 | [0006](0006-terminal-interface.md) | Full-screen terminal interface for the sender | Accepted |
+| [0007](0007-security-review-decisions.md) | Security review decisions | Accepted |

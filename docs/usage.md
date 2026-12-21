@@ -101,6 +101,9 @@ active
 
 The service runs before pairing and refuses every sender until a key exists. If the state is `failed`, read the reason with `journalctl -u offkeyd -n 20`.
 
+> [!WARNING]
+> Keep ports 7878 and 7879 on the home network; do not forward them from the internet. The threat model assumes a local network ([SECURITY.md](../SECURITY.md)).
+
 > [!NOTE]
 > Disable Wi-Fi power saving to reduce latency spikes: `sudo iw dev wlan0 set power_save off`.
 

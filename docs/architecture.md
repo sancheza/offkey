@@ -80,6 +80,8 @@ Run by `offkeyd.py --pair` on the Pi and `offkey.py --pair` on the sender, on a 
 
 Both sides derive the 32-byte pre-shared key from the SPAKE2 key with HKDF-SHA256 and write it to the key file (mode 600). A wrong code makes the Pi close the connection; 3 wrong codes or 2 minutes end the window. `offkeyd` reads the key file for every connection, so pairing needs no restart.
 
+Security properties, the threat model and known limitations: [SECURITY.md](../SECURITY.md).
+
 ## 4. Sessions and key release
 
 One session is active at a time. The daemon keeps one held-key set for the virtual keyboard.

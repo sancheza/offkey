@@ -6,6 +6,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/2.0.0/). Versions follo
 
 ### Added
 
+- Attack tests for the encrypted channel (`tests/test_security.py`); threat model and known limitations in `SECURITY.md`.
 - Full-screen terminal interface for the sender (`--plain` for log lines), first-run guide that asks for the Pi address and pairs, console log format following dev ADR 0020.
 - Pairing with a 6-digit code (`offkeyd.py --pair`, `offkey.py --pair`) replaces copying a key file; `offkeyd` reads the key file per connection and starts without one.
 - Windows sender: low-level keyboard hook through `ctypes`, scan-code key map, `%APPDATA%\offkey` default location.
