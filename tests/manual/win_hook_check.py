@@ -64,8 +64,8 @@ class INPUT(ctypes.Structure):
     _fields_ = [("type", wintypes.DWORD), ("u", _INPUT_UNION)]
 
 
-def send(scan: int, extended: bool, up: bool) -> None:
-    """Inject one key transition by scan code."""
+def send(scan: int, extended: bool, up: bool, strict: bool = True) -> int:
+    """Inject one key transition by scan code; returns the number accepted."""
     flags = KEYEVENTF_SCANCODE
     if extended:
         flags |= KEYEVENTF_EXTENDEDKEY
@@ -73,8 +73,9 @@ def send(scan: int, extended: bool, up: bool) -> None:
         flags |= KEYEVENTF_KEYUP
     item = INPUT(type=INPUT_KEYBOARD, ki=KEYBDINPUT(0, scan, flags, 0, 0))
     sent = ctypes.windll.user32.SendInput(1, ctypes.byref(item), ctypes.sizeof(INPUT))
-    if sent != 1:
+    if sent != 1 and strict:
         raise OSError(f"SendInput failed ({ctypes.get_last_error()})")
+    return sent
 
 
 def main(argv=None) -> int:
@@ -120,17 +121,18 @@ def main(argv=None) -> int:
         return bool(ctypes.windll.user32.GetAsyncKeyState(F24_VK) & 0x8000)
 
     # F24 while the hook hides it: Windows must not see it as pressed.
-    send(F24_SCAN, False, up=False)
+    sends = []
+    sends.append(send(F24_SCAN, False, up=False, strict=False))
     time.sleep(0.2)
     hidden_pressed = held()
-    send(F24_SCAN, False, up=True)
+    sends.append(send(F24_SCAN, False, up=True, strict=False))
     time.sleep(0.2)
     # F24 while the hook passes it through: Windows must see it as pressed.
     suppress_f24["value"] = False
-    send(F24_SCAN, False, up=False)
+    sends.append(send(F24_SCAN, False, up=False, strict=False))
     time.sleep(0.2)
     passed_pressed = held()
-    send(F24_SCAN, False, up=True)
+    sends.append(send(F24_SCAN, False, up=True, strict=False))
     time.sleep(0.5)
     keys.stop()
 
@@ -141,6 +143,7 @@ def main(argv=None) -> int:
     result = {"ok": events == expected and not hidden_pressed and passed_pressed,
               "hidden_key_seen_by_windows": hidden_pressed,
               "passed_key_seen_by_windows": passed_pressed,
+              "f24_sendinput_results": sends,
               "expected": expected, "events": events}
     text = json.dumps(result)
     print(text)
