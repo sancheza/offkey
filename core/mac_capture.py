@@ -54,6 +54,7 @@ class Capture:
         self._ready = threading.Event()
         self._error: Optional[Exception] = None
         self._thread: Optional[threading.Thread] = None
+        self._unknown_seen = set()
 
     def start(self) -> None:
         """Create the tap and start the capture thread.
@@ -105,6 +106,15 @@ class Capture:
         Quartz.CGEventTapEnable(self._tap, True)
 
     def _callback(self, _proxy, event_type, event, _refcon):
+        try:
+            return self._handle_event(event_type, event)
+        except Exception:  # pylint: disable=broad-exception-caught
+            # Isolation point: an error here would end the capture thread and
+            # the keyboard would stop working. Log it and let the key through.
+            LOG.exception("keyboard event error; key passed through")
+            return event
+
+    def _handle_event(self, event_type, event):
         if event_type in (Quartz.kCGEventTapDisabledByTimeout,
                           Quartz.kCGEventTapDisabledByUserInput):
             LOG.warning("event tap was disabled by macOS; re-enabling")
@@ -132,6 +142,13 @@ class Capture:
 
     def _modifier(self, event, mac_code: int, code: Optional[int]):
         if code is None:
+            return event
+        if mac_code != _CAPS_LOCK and mac_code not in _MODIFIERS:
+            # A modifier-change event for a key that is not a modifier (macOS
+            # has sent one with keycode 0). Pass it through, and say so once.
+            if mac_code not in self._unknown_seen:
+                self._unknown_seen.add(mac_code)
+                LOG.warning("ignored a modifier-change event with keycode %d", mac_code)
             return event
         flags = Quartz.CGEventGetFlags(event)
         if mac_code == _CAPS_LOCK:
