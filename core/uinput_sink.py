@@ -5,12 +5,16 @@ which applies to x86 and ARM. Structures follow linux/uinput.h and
 linux/input.h: `struct uinput_setup` and `struct input_event`.
 """
 
-import fcntl
 import os
 import struct
 from typing import Iterable
 
 from core import protocol
+
+try:
+    import fcntl
+except ImportError:  # not Linux; the sink is only created on Linux
+    fcntl = None  # pylint: disable=invalid-name
 
 EV_SYN = 0x00
 EV_KEY = 0x01

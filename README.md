@@ -1,12 +1,13 @@
 # OffKey
 
-Ever wish you could interact with your Raspberry Pi without having to plug in a keyboard? Whether you're running Batocera, RetroPie, Kodi, or another Raspberry Pi-based appliance, sometimes you just need to send a few keystrokes to get things done.
+Ever wanted to interact with your Raspberry Pi appliance without connecting a physical keyboard? Whether you're running Batocera, RetroPie, or another Raspberry Pi-based system, sometimes you just need to send a few keystrokes.
 
-Imagine being able to use your Mac as a remote keyboard, sending keystrokes directly to your Raspberry Pi whenever you need them.
+Now you can send keyboard input directly from your Mac to your Raspberry Pi over your local network.
 
-Well, now you can!
+Simply run the lightweight service on your Pi, connect from your Mac, and start typing.
 
-No need to hunt for a spare keyboard, connect additional peripherals, or get up from your desk. Just use your Mac to interact with your Raspberry Pi.
+No Bluetooth. No additional hardware. No physical keyboard. Just a simple way to interact with your Raspberry Pi remotely.
+
 
 **Introducing OffKey**
 

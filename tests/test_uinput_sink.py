@@ -19,8 +19,9 @@ def make(monkeypatch):
     monkeypatch.setattr(uinput_sink.os, "close", lambda fd: None)
     monkeypatch.setattr(uinput_sink.os, "write",
                         lambda fd, data: kernel.writes.append(data))
-    monkeypatch.setattr(uinput_sink.fcntl, "ioctl",
-                        lambda fd, req, arg=0: kernel.ioctls.append((req, arg)))
+    fake = type("FakeFcntl", (), {})()
+    fake.ioctl = lambda fd, req, arg=0: kernel.ioctls.append((req, arg))
+    monkeypatch.setattr(uinput_sink, "fcntl", fake)
     return kernel, uinput_sink.UInputSink()
 
 
