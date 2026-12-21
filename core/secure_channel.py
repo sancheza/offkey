@@ -18,6 +18,7 @@ import hashlib
 import os
 import socket
 import struct
+import sys
 import threading
 
 from cryptography.exceptions import InvalidTag
@@ -56,6 +57,12 @@ def load_psk(path: str) -> bytes:
     return hashlib.sha256(raw).digest()
 
 
+def _enforces_file_modes() -> bool:
+    """Windows reports every file as readable by others, so the mode check
+    applies to other systems only; Windows relies on the profile folder."""
+    return sys.platform != "win32"
+
+
 def load_psk_file(path: str) -> bytes:
     """Read a pre-shared key file after checking it is private to its owner.
 
@@ -64,7 +71,7 @@ def load_psk_file(path: str) -> bytes:
             too short.
         OSError: If the file cannot be read.
     """
-    if os.stat(path).st_mode & 0o077:
+    if _enforces_file_modes() and os.stat(path).st_mode & 0o077:
         raise ValueError(f"{path} is readable by others; run: chmod 600 {path}")
     return load_psk(path)
 

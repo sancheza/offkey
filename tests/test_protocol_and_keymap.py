@@ -113,3 +113,15 @@ def test_sender_config_round_trips_windows_paths(tmp_path):
     assert loaded["security"]["psk_file"] == key
     assert loaded["target"]["host"] == "pi.local"
     assert config.write_sender_config(path, "other", 1, key) is False
+
+
+def test_key_file_mode_is_checked_except_on_windows(tmp_path, monkeypatch):
+    from core import secure_channel
+    path = tmp_path / "psk"
+    path.write_text("ab" * 32 + "\n", encoding="ascii")
+    path.chmod(0o644)
+    monkeypatch.setattr(secure_channel, "_enforces_file_modes", lambda: True)
+    with pytest.raises(ValueError):
+        secure_channel.load_psk_file(str(path))
+    monkeypatch.setattr(secure_channel, "_enforces_file_modes", lambda: False)
+    assert len(secure_channel.load_psk_file(str(path))) == 32
