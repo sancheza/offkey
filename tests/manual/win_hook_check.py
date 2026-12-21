@@ -3,7 +3,8 @@
 
 Manual check of the Windows keyboard hook. Installs the hook, injects a short
 key sequence with SendInput, and prints the events the hook reported as JSON.
-Every injected key is hidden from Windows. Run it in an interactive desktop
+Every injected key is hidden from Windows, except F24 (unused), which is
+sent twice to check that the hook can hide a key and can pass one through. Run it in an interactive desktop
 session (an SSH session cannot see the keyboard).
 
 Usage:
@@ -26,6 +27,10 @@ KEYEVENTF_SCANCODE = 0x0008
 INPUT_KEYBOARD = 1
 
 # (scan code, extended) for each key, and the Linux code the hook should report.
+F24_SCAN = 0x76
+F24_VK = 0x87
+F24_LINUX = 194
+
 SEQUENCE = [
     ("a", 0x1E, False, 30),
     ("right alt", 0x38, True, 100),
@@ -85,9 +90,12 @@ def main(argv=None) -> int:
     from core import capture_error, win_capture  # pylint: disable=import-outside-toplevel
 
     events = []
+    suppress_f24 = {"value": True}
 
     def on_key(code, down):
         events.append([code, down])
+        if code == F24_LINUX:
+            return suppress_f24["value"]
         return True  # hide the injected key from Windows
 
     keys = win_capture.Capture(on_key, lambda code: False, ignore_injected=False)
@@ -106,13 +114,34 @@ def main(argv=None) -> int:
     send(scan, extended, up=False)
     send(scan, extended, up=False)
     send(scan, extended, up=True)
+    time.sleep(0.3)
+
+    def held() -> bool:
+        return bool(ctypes.windll.user32.GetAsyncKeyState(F24_VK) & 0x8000)
+
+    # F24 while the hook hides it: Windows must not see it as pressed.
+    send(F24_SCAN, False, up=False)
+    time.sleep(0.2)
+    hidden_pressed = held()
+    send(F24_SCAN, False, up=True)
+    time.sleep(0.2)
+    # F24 while the hook passes it through: Windows must see it as pressed.
+    suppress_f24["value"] = False
+    send(F24_SCAN, False, up=False)
+    time.sleep(0.2)
+    passed_pressed = held()
+    send(F24_SCAN, False, up=True)
     time.sleep(0.5)
     keys.stop()
 
     expected = []
     for _name, _scan, _ext, linux in SEQUENCE:
         expected += [[linux, True], [linux, False]]
-    result = {"ok": events == expected, "expected": expected, "events": events}
+    expected += [[F24_LINUX, True], [F24_LINUX, False]] * 2
+    result = {"ok": events == expected and not hidden_pressed and passed_pressed,
+              "hidden_key_seen_by_windows": hidden_pressed,
+              "passed_key_seen_by_windows": passed_pressed,
+              "expected": expected, "events": events}
     text = json.dumps(result)
     print(text)
     if args.out:
