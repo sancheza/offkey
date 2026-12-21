@@ -62,11 +62,15 @@ class Capture:
     """Runs a low-level keyboard hook on a background thread."""
 
     def __init__(self, on_key: Callable[[int, bool], bool],
-                 is_forwarding: Callable[[int], bool]) -> None:
+                 is_forwarding: Callable[[int], bool],
+                 ignore_injected: bool = True) -> None:
         """Args:
             on_key: called per transition; returns True to suppress it.
             is_forwarding: returns True while a key is being sent to the Pi.
+            ignore_injected: pass events that other software injected through
+                unchanged. Tests turn this off to capture injected keys.
         """
+        self._ignore_injected = ignore_injected
         self._on_key = on_key
         self._is_forwarding = is_forwarding
         self._down = set()
@@ -152,7 +156,7 @@ class Capture:
 
     def _handle(self, w_param, event) -> bool:
         """Returns True to suppress the event."""
-        if event.flags & LLKHF_INJECTED:
+        if self._ignore_injected and event.flags & LLKHF_INJECTED:
             return False
         if event.vkCode == VK_LCONTROL and event.scanCode & FAKE_CONTROL_SCAN_BIT:
             return False
