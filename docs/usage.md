@@ -9,7 +9,7 @@ Install, configure and operate `offkey` (Mac) and `offkeyd` (Raspberry Pi).
 | 💻 Sender: Mac | macOS on Apple Silicon, Python 3.11+, Git | `python3 --version` |
 | 🖥️ Sender: Windows (limited support) | Windows 10 or later, Python 3.11+ from python.org. The interface uses `windows-curses`, installed by `requirements.txt`. Not tested with a physical keyboard so far (see [requirements](requirements.md), P6). Steps: the 🖥️ Windows blocks in Part 2. | `py --version` |
 | <img src="images/target-raspberry-pi.svg" width="18" height="18" alt="Raspberry Pi"> Target: Raspberry Pi, standard Raspberry Pi OS install | Raspberry Pi OS Bookworm or later, `sudo` access, internet access | `python3 --version` |
-| 🎮 Target: Raspberry Pi running Batocera | Python 3.11+ (Batocera ships 3.12), root login over SSH. Steps: the 🎮 Batocera block in Part 1. | `python3 --version` |
+| 🎮 Target: Raspberry Pi running Batocera | Python 3.11+ (Batocera ships 3.12 or later; 3.14 on Batocera 44), root login over SSH. Steps: the 🎮 Batocera block in Part 1. | `python3 --version` |
 | Network | The sender reaches the Pi on TCP ports 7878 (keys) and 7879 (pairing); both can be changed (section 4, Ports) | `ping <pi host>` |
 
 ## 2. Getting started
@@ -111,7 +111,7 @@ Expected output of the confirm step:
 offkeyd is running
 ```
 
-After `batocera-services stop offkeyd` it prints `offkeyd is stopped`. The log is `/userdata/system/logs/offkeyd.log`; `batocera-services list user` lists the service names.
+After `batocera-services stop offkeyd` it prints `offkeyd is stopped`. If the status says stopped after a reboot, read the log: a Batocera update can replace the system Python and leave `.venv` without its packages (see Troubleshooting). The log is `/userdata/system/logs/offkeyd.log`; `batocera-services list user` lists the service names.
 
 To run in the foreground instead of as a service: `cd /userdata/system/offkey && .venv/bin/python scripts/offkeyd.py --psk-file /userdata/system/offkey-config/psk`. Expected output: `INFO:    listening on 0.0.0.0:7878`.
 
@@ -346,6 +346,7 @@ Chord names: `ctrl`, `shift`, `alt`, `meta` (either side), or a key from `core/k
 | `Cannot create the keyboard event tap` | Missing Input Monitoring or Accessibility grant | Step 5; restart `offkey` |
 | `Windows refused the keyboard hook` | The hook could not be installed | Start `offkey` from a normal desktop terminal, not a service or SSH session |
 | `cannot open /dev/uinput` | Module not loaded or no device access | Part 1, Raspberry Pi OS, Step 2, tasks 2–3; run as user `offkey` |
+| 🎮 Batocera: `offkeyd is stopped` after an update; the service log says `the Python environment ... does not work` (or `No module named 'core'`) | The system Python changed, so `.venv` no longer finds its packages | On the target: `cd /userdata/system/offkey && rm -rf .venv && python3 -m venv .venv`, then `.venv/bin/python -m pip install cryptography spake2` and `.venv/bin/python -m pip install --no-deps -e .`, then `batocera-services restart offkeyd` |
 | `systemctl: command not found` | The target is not Raspberry Pi OS (for example Batocera) | Use the 🎮 Batocera block in Part 1 |
 | `connect ... failed` repeating | Pi unreachable, wrong port, or different key | `systemctl status offkeyd`; compare the key files |
 | `... is readable by others` | Key file permissions | `chmod 600 <file>` |

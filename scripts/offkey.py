@@ -237,7 +237,8 @@ def main(argv=None) -> int:
         settings = load_settings(args)
     except ModuleNotFoundError as error:
         print(f"error: {error}. Install the repo: pip install -r requirements.txt "
-              "&& pip install -e .", file=sys.stderr)
+              "&& pip install -e . If this worked before, the system Python may have "
+              "changed: delete .venv and run the install steps again.", file=sys.stderr)
         return 1
     except (OSError, ValueError) as error:
         print(f"error: {error}", file=sys.stderr)

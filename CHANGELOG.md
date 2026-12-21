@@ -10,6 +10,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/2.0.0/). Versions follo
 
 ### Fixed
 
+- Batocera: after a system update replaced Python, the service failed with a misleading `No module named 'core'`. The service script now checks the environment on start and writes the cause and the rebuild commands to its log; the usage guide documents the rebuild.
 - Windows: pairing wrote a key path that is invalid in TOML; the key file mode check rejected every key file; round-trip times were quantized to 15.6 ms.
 
 ### Added

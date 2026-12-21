@@ -56,7 +56,7 @@ Each requirement has an ID. **Status** is `Verified` (tested), `Partly verified`
 | P3 | Daemon: Raspberry Pi OS (Linux) with the `uinput` module and Python 3.11+ | Not verified |
 | P6 | Client: Windows 10 or later, Python 3.11+, low-level keyboard hook | Verified 2026-12-21 on Windows 11, Python 3.11: install, all tests pass, hook installs, scan-code mapping, auto-repeat dropped, key hiding (using injected keys), pairing, connection (round trip p50 5.7 ms to Batocera over Wi-Fi). Not verified: physical keyboard, `windows-curses` interface, windows that run as administrator |
 | P4 | Configuration in TOML; command-line flags override it | Verified |
-| P5 | Daemon on Batocera (aarch64, Python 3.12.8, run as root) | Verified 2026-12-21: foreground, service (`batocera-services` enable, start, stop, restart, status), pairing, start at boot after a reboot (service listening about a minute after power-up) |
+| P5 | Daemon on Batocera (aarch64, run as root) | Verified 2026-12-21 on Python 3.12.8, and again after an update to Python 3.14.5 once `.venv` was rebuilt (service start and key delivery path). Verified 2026-12-21 on 3.12.8: foreground, service (`batocera-services` enable, start, stop, restart, status), pairing, start at boot after a reboot (service listening about a minute after power-up) |
 
 ## 5. Performance
 
