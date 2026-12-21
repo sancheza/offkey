@@ -1,8 +1,43 @@
-"""Virtual keyboard backed by /dev/uinput (Linux only)."""
+"""Virtual keyboard backed by /dev/uinput (Linux only), standard library only.
 
+ioctl numbers use the generic Linux encoding (direction, size, type, number),
+which applies to x86 and ARM. Structures follow linux/uinput.h and
+linux/input.h: `struct uinput_setup` and `struct input_event`.
+"""
+
+import fcntl
+import os
+import struct
 from typing import Iterable
 
 from core import protocol
+
+EV_SYN = 0x00
+EV_KEY = 0x01
+EV_REP = 0x14
+SYN_REPORT = 0
+BUS_USB = 0x03
+
+_IOC_WRITE = 1
+_UINPUT_IOCTL_BASE = ord("U")
+_NAME_SIZE = 80
+
+# struct uinput_setup: struct input_id {u16 bustype, vendor, product, version},
+# char name[80], u32 ff_effects_max.
+_SETUP = struct.Struct("<HHHH80sI")
+# struct input_event: timeval (two native longs), u16 type, u16 code, s32 value.
+_EVENT = struct.Struct("@llHHi")
+
+
+def _ioc(direction: int, number: int, size: int) -> int:
+    return (direction << 30) | (size << 16) | (_UINPUT_IOCTL_BASE << 8) | number
+
+
+UI_DEV_CREATE = _ioc(0, 1, 0)
+UI_DEV_DESTROY = _ioc(0, 2, 0)
+UI_DEV_SETUP = _ioc(_IOC_WRITE, 3, _SETUP.size)
+UI_SET_EVBIT = _ioc(_IOC_WRITE, 100, struct.calcsize("i"))
+UI_SET_KEYBIT = _ioc(_IOC_WRITE, 101, struct.calcsize("i"))
 
 
 class UInputSink:
@@ -13,34 +48,44 @@ class UInputSink:
         """Create the virtual keyboard.
 
         Raises:
-            ImportError: If python-evdev is missing.
-            OSError: If /dev/uinput cannot be opened.
+            OSError: If /dev/uinput cannot be opened or configured.
+            ValueError: If the name is longer than 79 bytes.
         """
-        from evdev import UInput, ecodes  # pylint: disable=import-outside-toplevel,import-error
+        encoded = name.encode("utf-8")
+        if len(encoded) >= _NAME_SIZE:
+            raise ValueError(f"device name longer than {_NAME_SIZE - 1} bytes")
+        self._fd = os.open(devnode, os.O_WRONLY | os.O_NONBLOCK)
+        try:
+            fcntl.ioctl(self._fd, UI_SET_EVBIT, EV_KEY)
+            # EV_REP enables kernel auto-repeat for held keys.
+            fcntl.ioctl(self._fd, UI_SET_EVBIT, EV_REP)
+            for code in range(protocol.MIN_KEY_CODE, protocol.MAX_KEY_CODE + 1):
+                fcntl.ioctl(self._fd, UI_SET_KEYBIT, code)
+            setup = _SETUP.pack(BUS_USB, 0x0001, 0x0001, 0x0001, encoded, 0)
+            fcntl.ioctl(self._fd, UI_DEV_SETUP, setup)
+            fcntl.ioctl(self._fd, UI_DEV_CREATE)
+        except OSError:
+            os.close(self._fd)
+            raise
 
-        self._ecodes = ecodes
-        keys = list(range(protocol.MIN_KEY_CODE, protocol.MAX_KEY_CODE + 1))
-        # EV_REP with no codes enables kernel auto-repeat for held keys.
-        self._uinput = UInput(
-            events={ecodes.EV_KEY: keys, ecodes.EV_REP: []},
-            name=name,
-            devnode=devnode,
-        )
+    @staticmethod
+    def _event(etype: int, code: int, value: int) -> bytes:
+        return _EVENT.pack(0, 0, etype, code, value)
 
     def key(self, code: int, down: bool) -> None:
         """Write one key press or release followed by SYN_REPORT."""
-        self._uinput.write(self._ecodes.EV_KEY, code, 1 if down else 0)
-        self._uinput.syn()
+        os.write(self._fd, self._event(EV_KEY, code, 1 if down else 0)
+                 + self._event(EV_SYN, SYN_REPORT, 0))
 
     def release(self, codes: Iterable[int]) -> None:
         """Write a release for every code, then one SYN_REPORT."""
-        wrote = False
-        for code in codes:
-            self._uinput.write(self._ecodes.EV_KEY, code, 0)
-            wrote = True
-        if wrote:
-            self._uinput.syn()
+        data = b"".join(self._event(EV_KEY, code, 0) for code in codes)
+        if data:
+            os.write(self._fd, data + self._event(EV_SYN, SYN_REPORT, 0))
 
     def close(self) -> None:
         """Destroy the virtual keyboard."""
-        self._uinput.close()
+        try:
+            fcntl.ioctl(self._fd, UI_DEV_DESTROY)
+        finally:
+            os.close(self._fd)

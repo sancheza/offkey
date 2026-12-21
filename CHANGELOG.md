@@ -4,6 +4,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/2.0.0/). Versions follo
 
 ## Unreleased
 
+### Changed
+
+- `offkeyd` writes the virtual keyboard with the standard library instead of `python-evdev`. The Pi no longer needs a compiler or Python headers.
+
 ## 0.1.0 - 2026-12-21
 
 ### Added

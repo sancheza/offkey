@@ -40,7 +40,7 @@ Each requirement has an ID. **Status** is `Verified` (tested), `Partly verified`
 |---|---|---|
 | P1 | Client: latest macOS on Apple Silicon, Python 3.11+ | Verified (Python 3.15, macOS) |
 | P2 | Missing Input Monitoring or Accessibility access ends startup with instructions | Partly verified |
-| P3 | Daemon: Raspberry Pi OS (Linux) with the `uinput` module, `python-evdev` | Not verified |
+| P3 | Daemon: Raspberry Pi OS (Linux) with the `uinput` module and Python 3.11+ | Not verified |
 | P4 | Configuration in TOML; command-line flags override it | Verified |
 
 ## 5. Performance

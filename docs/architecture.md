@@ -16,7 +16,7 @@ How the sender and the daemon work and what they put on the network and the disk
 | Daemon CLI | `scripts/offkeyd.py` | Parses configuration, opens the virtual keyboard, runs the server |
 | Daemon | `core/daemon.py` | Accepts connections, enforces one session, applies keys, releases held keys |
 | Key tracker | `core/key_state.py` | Set of keys currently held |
-| Virtual keyboard | `core/uinput_sink.py` | `/dev/uinput` device through `python-evdev` |
+| Virtual keyboard | `core/uinput_sink.py` | `/dev/uinput` device through `ioctl` and `write` (standard library) |
 
 ## 2. Data flow
 

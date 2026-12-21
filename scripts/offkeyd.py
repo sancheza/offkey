@@ -62,8 +62,6 @@ def open_sink(name: str):
     try:
         from core import uinput_sink  # pylint: disable=import-outside-toplevel
         return uinput_sink.UInputSink(name=name)
-    except ImportError as error:
-        print(f"error: {error}. Install python-evdev on the Pi.", file=sys.stderr)
     except OSError as error:
         print(f"error: cannot open /dev/uinput: {error}. Load the module "
               "(modprobe uinput) and grant the service account access (see "

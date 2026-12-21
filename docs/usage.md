@@ -50,7 +50,7 @@ wrote /Users/<you>/.config/offkey/psk. Copy the same file to the Pi (mode 600).
 
 ```
 sudo apt update
-sudo apt install -y git python3-venv python3-dev build-essential evtest
+sudo apt install -y git python3-venv evtest
 sudo git clone https://github.com/sancheza/offkey.git /opt/offkey
 sudo chown -R "$USER" /opt/offkey
 cd /opt/offkey
@@ -63,8 +63,6 @@ python3 -m venv .venv
 ```
 offkeyd 0.1.0
 ```
-
-`build-essential` and `python3-dev` are needed because `python-evdev` is built from source.
 
 ### Step 4. Set up the Pi service
 
