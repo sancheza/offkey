@@ -30,8 +30,9 @@ Each requirement has an ID. **Status** is `Verified` (tested), `Partly verified`
 | R1 | All held keys are released on socket close, abrupt sender death, heartbeat timeout (3 s default), `BYE`, `RELEASE_ALL`, replacement or daemon shutdown | `tests/test_daemon.py` | Verified (fake device) |
 | R2 | No stuck modifiers after `SIGKILL` of `offkey` | Hold Shift while armed, `kill -9`, observe the Pi | Not verified |
 | R3 | A stale sequence number never re-asserts a released key | `tests/test_daemon.py` | Verified |
-| R5 | After a system update replaces the Python, the target rebuilds its environment and starts `offkeyd` without manual steps | `tests/test_ensure_env.py`; Batocera 2026-12-21: environment broken on purpose, service restarted, rebuilt and listening in about 20 s; Mac: no-network failure message and later recovery. Not verified: the systemd unit (`ExecStartPre=+`) on Raspberry Pi OS, and a real operating system update | Partly verified |
 | R4 | The Mac keyboard returns to local control when the link drops | `tests/test_controller.py` | Verified (logic) |
+| R5 | After a system update replaces the Python, the target rebuilds its environment and starts `offkeyd` without manual steps | `tests/test_ensure_env.py`; Batocera 2026-12-21: environment broken on purpose, service restarted, rebuilt and listening in about 20 s; Mac: no-network failure message and later recovery. Not verified: the systemd unit (`ExecStartPre=+`) on Raspberry Pi OS, and a real operating system update | Partly verified |
+| R6 | An unexpected keyboard event or an error in the event handler never ends key capture on macOS | `tests/test_mac_capture.py` (runs on macOS; skipped where `pyobjc` is absent) | Verified (unit); the event that triggered it, a modifier-change with keycode 0, is not explained |
 
 ## 3. Security
 
@@ -52,7 +53,7 @@ Each requirement has an ID. **Status** is `Verified` (tested), `Partly verified`
 
 | ID | Requirement | Status |
 |---|---|---|
-| P1 | Client: latest macOS on Apple Silicon, Python 3.11+ | Verified (Python 3.15, macOS) |
+| P1 | Client: latest macOS on Apple Silicon, Python 3.11+ | Verified (Python 3.15, macOS); arming, typing and the latch re-confirmed by the owner after the capture moved to a background thread (2026-12-21) |
 | P2 | Missing Input Monitoring or Accessibility access ends startup with instructions | Partly verified |
 | P3 | Daemon: Raspberry Pi OS (Linux) with the `uinput` module and Python 3.11+ | Not verified |
 | P6 | Client: Windows 10 or later, Python 3.11+, low-level keyboard hook | Verified 2026-12-21 on Windows 11, Python 3.11: install, all tests pass, hook installs, scan-code mapping, auto-repeat dropped, key hiding (using injected keys), pairing, connection (round trip p50 5.7 ms to Batocera over Wi-Fi). Not verified: physical keyboard, `windows-curses` interface, windows that run as administrator |

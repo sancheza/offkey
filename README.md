@@ -26,7 +26,7 @@ Forward a Mac keyboard to a headless Raspberry Pi over Wi-Fi. The Pi receives ea
 - Toggle chord (Control+Option+Command+K) arms and disarms forwarding; a panic chord releases everything.
 - Full-screen terminal interface: connection, state, latency and log.
 - A tap of Right Option (configurable) switches between sending to the Pi and typing on the Mac while armed.
-- Round-trip latency percentiles from the sender.
+- Keystroke latency in the interface: the round trip of each key press (last key, p50, p95, p99), next to the heartbeat round trip.
 
 ## 2. Quick start
 

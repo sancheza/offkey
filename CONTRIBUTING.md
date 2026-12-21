@@ -23,7 +23,7 @@ N passed
 
 | Path | Contents |
 |:--- |:--- |
-| `scripts/` | Entry points: `offkey.py` (Mac), `offkeyd.py` (Pi) |
+| `scripts/` | Entry points: `offkey.py` (sender), `offkeyd.py` (target daemon), `ensure_env.py` (rebuilds the daemon's Python environment) |
 | `core/` | Shared library: protocol, secure channel, key map, controller, client, daemon, capture, virtual keyboard |
 | `tests/` | Unit and loopback tests |
 | `config/` | Example configuration files |
