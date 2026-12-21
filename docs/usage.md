@@ -33,16 +33,21 @@ python3 -m venv .venv
 offkey 0.1.0
 ```
 
-> **Windows** (PowerShell; Not verified):
+> **Windows** (PowerShell). Without Git (verified 2026-12-21 on Windows 11 with Python 3.11):
 >
 > ```
-> git clone https://github.com/sancheza/offkey.git
+> cd $env:USERPROFILE
+> curl.exe -L -o offkey.zip https://github.com/sancheza/offkey/archive/refs/heads/main.zip
+> tar -xf offkey.zip
+> Rename-Item offkey-main offkey
 > cd offkey
-> py -3 -m venv .venv
+> python -m venv .venv
 > .venv\Scripts\python -m pip install -r requirements.txt
 > .venv\Scripts\python -m pip install -e .
 > .venv\Scripts\python scripts\offkey.py -v
 > ```
+>
+> With Git for Windows, replace the first five lines with `git clone https://github.com/sancheza/offkey.git` and `cd offkey` (Not verified).
 
 ### Step 2. Install on the Pi
 
