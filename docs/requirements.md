@@ -56,13 +56,13 @@ Each requirement has an ID. **Status** is `Verified` (tested), `Partly verified`
 | P3 | Daemon: Raspberry Pi OS (Linux) with the `uinput` module and Python 3.11+ | Not verified |
 | P6 | Client: Windows 10 or later, Python 3.11+, low-level keyboard hook | Partly verified (key map unit-tested; hook Not verified) |
 | P4 | Configuration in TOML; command-line flags override it | Verified |
-| P5 | Daemon on Batocera (aarch64, Python 3.12.8, run as root, foreground) | Verified 2026-12-21; service script Not verified |
+| P5 | Daemon on Batocera (aarch64, Python 3.12.8, run as root) | Verified 2026-12-21: foreground, service (`batocera-services` enable, start, stop, restart, status), pairing. Not verified: start at boot |
 
 ## 5. Performance
 
 | ID | Requirement | Check | Status |
 |---|---|---|---|
-| L1 | Median one-way latency under 20–30 ms on healthy Wi-Fi | `offkey` RTT summary (RTT ÷ 2 approximates one way) | Not verified (loopback RTT 0.2–2 ms) |
+| L1 | Median one-way latency under 20–30 ms on healthy Wi-Fi | `offkey` RTT summary (RTT ÷ 2 approximates one way) | Partly verified: Mac to Batocera over Wi-Fi, round trip p50 7.0 ms, p95 9.3 ms (5 samples, 2026-12-21) |
 | L2 | p50, p95, p99 RTT reported idle and under Wi-Fi load | `--stats-interval` output | Not verified |
 | L3 | CPU and memory of both programs reported | `top` on each host | Not verified |
 

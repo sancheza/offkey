@@ -64,7 +64,7 @@ python3 -m venv .venv
 offkeyd 0.1.0
 ```
 
-> **Batocera** (root account; no `apt`; `git` may be absent). Verified 2026-12-21 except installing `spake2`, added afterwards:
+> **Batocera** (root account; no `apt`; `git` may be absent). Verified 2026-12-21, including installing `spake2`:
 >
 > ```
 > mkdir -p /userdata/system/offkey && cd /userdata/system/offkey
@@ -107,7 +107,7 @@ The service runs before pairing and refuses every sender until a key exists. If 
 > [!NOTE]
 > Disable Wi-Fi power saving to reduce latency spikes: `sudo iw dev wlan0 set power_save off`.
 
-> **Batocera** has no `systemctl`, `apt`, `useradd` or udev setup; the daemon runs as root and starts through `batocera-services`. Stop any foreground `offkeyd` first (Control+C), then run these as root. Not verified.
+> **Batocera** has no `systemctl`, `apt`, `useradd` or udev setup; the daemon runs as root and starts through `batocera-services`. Stop any foreground `offkeyd` first (Control+C), then run these as root. Verified 2026-12-21 (install, enable, start, status, restart, stop); starting at boot is Not verified.
 >
 > | # | Task | Command |
 > |---|---|---|
@@ -116,7 +116,7 @@ The service runs before pairing and refuses every sender until a key exists. If 
 > | 3 | Enable and start | `batocera-services enable offkeyd && batocera-services start offkeyd` |
 > | 4 | Confirm | `/userdata/system/services/offkeyd status` |
 >
-> Expected output of the confirm step: `offkeyd is running`. The log is `/userdata/system/logs/offkeyd.log`; the service names are listed by `batocera-services list user`.
+> Expected output of the confirm step: `offkeyd is running`; after `batocera-services stop offkeyd` it prints `offkeyd is stopped`. The log is `/userdata/system/logs/offkeyd.log`; the service names are listed by `batocera-services list user`.
 >
 > To test in the foreground instead (verified 2026-12-21), run `cd /userdata/system/offkey && .venv/bin/python scripts/offkeyd.py --psk-file /userdata/system/offkey-config/psk`. Expected output: `INFO listening on 0.0.0.0:7878`.
 
@@ -150,7 +150,7 @@ Start the sender with: offkey.py
 
 The Pi prints `paired with <Mac address>; key written to /etc/offkey/psk`.
 
-> **Batocera:** run `cd /userdata/system/offkey && .venv/bin/python scripts/offkeyd.py --pair --psk-file /userdata/system/offkey-config/psk` as the first command (root).
+> **Batocera** (verified 2026-12-21): run `cd /userdata/system/offkey && .venv/bin/python scripts/offkeyd.py --pair --psk-file /userdata/system/offkey-config/psk` as the first command (root). The running service picks up the new key without a restart.
 
 > **Windows** (Not verified): `.venv\Scripts\python scripts\offkey.py --pair --host <pi host>`. The key and settings are saved under `%APPDATA%\offkey`.
 
