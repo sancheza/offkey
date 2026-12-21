@@ -3,7 +3,7 @@
 import logging
 import socket
 import threading
-from typing import Optional
+from typing import Callable, Optional, Union
 
 from core import protocol, secure_channel
 from core.key_state import KeyTracker
@@ -15,11 +15,14 @@ class Daemon:
     """Accepts connections and applies key events to a sink.
 
     The sink needs `key(code, down)`, `release(codes)` and `close()`.
+    `psk` is the key bytes or a function that returns them; a function is
+    called for every connection so a new key takes effect without a restart.
     Only one session is active; a newly authenticated connection replaces it
     after the old session's held keys are released.
     """
 
-    def __init__(self, sink, psk: bytes, timeout_s: float = 3.0) -> None:
+    def __init__(self, sink, psk: Union[bytes, Callable[[], bytes]],
+                 timeout_s: float = 3.0) -> None:
         self._sink = sink
         self._psk = psk
         self._timeout_s = timeout_s
@@ -81,7 +84,13 @@ class Daemon:
     def _handle(self, sock: socket.socket, addr) -> None:
         sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
         try:
-            channel = secure_channel.accept_handshake(sock, self._psk)
+            psk = self._psk() if callable(self._psk) else self._psk
+        except (OSError, ValueError) as error:
+            LOG.warning("no usable key (%s); pair with `offkeyd.py --pair`", error)
+            sock.close()
+            return
+        try:
+            channel = secure_channel.accept_handshake(sock, psk)
         except (secure_channel.AuthenticationError, protocol.ProtocolError) as error:
             LOG.warning("auth failure from %s: %s", addr[0], error)
             sock.close()

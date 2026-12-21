@@ -35,6 +35,9 @@ Each requirement has an ID. **Status** is `Verified` (tested), `Partly verified`
 | S1 | Every frame is encrypted and authenticated (ChaCha20-Poly1305, keys derived from the pre-shared key and fresh nonces) | `tests/test_daemon.py` (wrong key rejected) | Verified |
 | S2 | Replayed, dropped or reordered frames fail authentication | Frame counter used as AEAD nonce | Partly verified |
 | S3 | `offkeyd` runs as a dedicated non-root account with a scoped udev rule | `systemd/` files | Not verified |
+| S6 | Pairing derives the key from a 6-digit code with SPAKE2; an eavesdropper cannot test guesses offline | `tests/test_pairing.py` | Verified (loopback) |
+| S7 | The Pi allows 3 wrong codes and closes the pairing window after 2 minutes | `tests/test_pairing.py` | Verified (loopback) |
+| S8 | A new key takes effect without restarting `offkeyd` | `tests/test_daemon.py` | Verified |
 | S4 | Key files with group or other permissions are refused | `scripts/offkey.py`, `scripts/offkeyd.py` | Not verified |
 | S5 | Logs never contain key codes | Code review | Verified (no key values logged) |
 

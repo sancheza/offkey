@@ -74,7 +74,13 @@ def generate_psk() -> str:
     return os.urandom(KEY_SIZE).hex()
 
 
-def _recv_exact(sock: socket.socket, size: int) -> bytes:
+def recv_exact(sock: socket.socket, size: int) -> bytes:
+    """Read exactly `size` bytes.
+
+    Raises:
+        socket.timeout: If the socket timeout elapses.
+        ChannelClosed: If the peer closes or the socket fails.
+    """
     chunks = []
     remaining = size
     while remaining:
@@ -141,10 +147,10 @@ class SecureChannel:
             AuthenticationError: If the frame length or tag is invalid.
             protocol.ProtocolError: If the message content is invalid.
         """
-        (length,) = struct.unpack("<H", _recv_exact(self._sock, 2))
+        (length,) = struct.unpack("<H", recv_exact(self._sock, 2))
         if length != MAX_FRAME:
             raise AuthenticationError(f"unexpected frame length {length}")
-        ciphertext = _recv_exact(self._sock, length)
+        ciphertext = recv_exact(self._sock, length)
         try:
             plaintext = self._recv_aead.decrypt(
                 self._nonce(self._recv_counter), ciphertext, None
@@ -180,7 +186,7 @@ def accept_handshake(sock: socket.socket, psk: bytes) -> SecureChannel:
         socket.timeout: If the client is too slow.
     """
     sock.settimeout(HANDSHAKE_TIMEOUT_S)
-    hello = _recv_exact(sock, len(protocol.MAGIC) + NONCE_SIZE)
+    hello = recv_exact(sock, len(protocol.MAGIC) + NONCE_SIZE)
     if hello[: len(protocol.MAGIC)] != protocol.MAGIC:
         raise AuthenticationError("bad handshake magic")
     client_nonce = hello[len(protocol.MAGIC):]
@@ -215,7 +221,7 @@ def connect_handshake(sock: socket.socket, psk: bytes) -> SecureChannel:
         sock.sendall(protocol.MAGIC + client_nonce)
     except OSError as error:
         raise ChannelClosed(str(error)) from error
-    server_nonce = _recv_exact(sock, NONCE_SIZE)
+    server_nonce = recv_exact(sock, NONCE_SIZE)
     channel = SecureChannel(
         sock,
         send_key=_derive(psk, client_nonce, server_nonce, b"offkey c2s"),

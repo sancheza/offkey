@@ -139,3 +139,37 @@ def test_bye_releases_keys(running):
     ch.send(key(1, 29, True))
     ch.send(protocol.Message(protocol.BYE, 2, 0, 0, 0))
     assert wait_for(lambda: ("up", 29) in sink.events)
+
+
+def test_psk_function_is_read_for_every_connection():
+    sink = FakeSink()
+    keys = {"current": PSK}
+    daemon = Daemon(sink, lambda: keys["current"], timeout_s=0.6)
+    daemon.listen("127.0.0.1", 0)
+    import threading
+    threading.Thread(target=daemon.serve_forever, daemon=True).start()
+    try:
+        first = connect(daemon, psk=PSK)
+        first.close()
+        keys["current"] = b"\x02" * 32
+        with pytest.raises((secure_channel.ChannelClosed, secure_channel.AuthenticationError)):
+            connect(daemon, psk=PSK)
+        second = connect(daemon, psk=b"\x02" * 32)
+        second.close()
+    finally:
+        daemon.stop()
+
+
+def test_missing_key_rejects_without_crashing():
+    def no_key():
+        raise OSError("no such file")
+    sink = FakeSink()
+    daemon = Daemon(sink, no_key, timeout_s=0.6)
+    daemon.listen("127.0.0.1", 0)
+    import threading
+    threading.Thread(target=daemon.serve_forever, daemon=True).start()
+    try:
+        with pytest.raises((secure_channel.ChannelClosed, secure_channel.AuthenticationError)):
+            connect(daemon)
+    finally:
+        daemon.stop()

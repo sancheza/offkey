@@ -7,6 +7,8 @@ ctrl+alt+meta+k, i.e. Control+Option+Command+K); the panic chord (default
 ctrl+alt+meta+esc) disarms and releases every key on the Pi.
 
 Usage:
+    offkey.py --pair --host pi.local
+    offkey.py
     offkey.py --init-key ~/.config/offkey/psk
     offkey.py --init-key ~/.config/offkey/psk --dry-run
     offkey.py --host pi.local --psk-file ~/.config/offkey/psk
@@ -37,6 +39,10 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--host", help="offkeyd host name or address")
     parser.add_argument("--port", type=int, help=f"offkeyd port (default {DEFAULT_PORT})")
     parser.add_argument("--psk-file", help="file holding the pre-shared key (hex)")
+    parser.add_argument("--pair", action="store_true",
+                        help="pair with offkeyd using the 6-digit code it shows, then exit")
+    parser.add_argument("--pair-port", type=int, default=7879,
+                        help="offkeyd pairing port (default 7879)")
     parser.add_argument("--init-key", metavar="PATH",
                         help="write a new random pre-shared key to PATH and exit")
     parser.add_argument("--dry-run", action="store_true",
@@ -103,14 +109,18 @@ def load_settings(args: argparse.Namespace) -> dict:
         OSError: If a file cannot be read.
         ValueError: If the config, chord names or key file are invalid.
     """
-    from core import config, keymap, secure_channel  # pylint: disable=import-outside-toplevel
+    from core import config, keymap, paths, secure_channel  # pylint: disable=import-outside-toplevel
 
-    cfg = config.load(args.config)
+    config_file = args.config
+    if config_file is None and os.path.exists(paths.default_config_file()):
+        config_file = paths.default_config_file()
+    cfg = config.load(config_file)
     host = args.host or config.get(cfg, "target", "host", None)
-    psk_file = args.psk_file or config.get(cfg, "security", "psk_file", None)
-    if not host or not psk_file:
-        raise ValueError("a host and a pre-shared key file are required "
-                         "(--host, --psk-file or --config)")
+    psk_file = (args.psk_file or config.get(cfg, "security", "psk_file", None)
+                or paths.default_psk_file())
+    if not host:
+        raise ValueError("no Pi address: pair first with `offkey.py --pair --host <address>`, "
+                         "or pass --host")
     return {
         "host": host,
         "port": args.port or config.get(cfg, "target", "port", DEFAULT_PORT),
@@ -120,6 +130,34 @@ def load_settings(args: argparse.Namespace) -> dict:
         "heartbeat": float(config.get(cfg, "timing", "heartbeat_s", 1.0)),
         "psk": secure_channel.load_psk_file(os.path.expanduser(psk_file)),
     }
+
+
+def pair(args: argparse.Namespace) -> int:
+    """Pair with offkeyd and save the key and a starter config."""
+    from core import config, pairing, paths  # pylint: disable=import-outside-toplevel
+
+    if not args.host:
+        print("error: --pair needs --host <Pi address>", file=sys.stderr)
+        return 2
+    psk_file = os.path.expanduser(args.psk_file or paths.default_psk_file())
+    print("On the Pi, run: offkeyd.py --pair --psk-file <key file>   (it shows a 6-digit code)")
+    code = input("Enter the 6-digit code shown on the Pi: ").strip()
+    try:
+        psk = pairing.pair_with(args.host, args.pair_port, code)
+        pairing.write_psk_file(psk_file, psk)
+    except (pairing.PairingError, OSError) as error:
+        print(f"error: {error}", file=sys.stderr)
+        return 1
+    print(f"Paired. Key saved to {psk_file}")
+    config_file = args.config or paths.default_config_file()
+    if config.write_sender_config(config_file, args.host, args.port or DEFAULT_PORT,
+                                  psk_file):
+        print(f"Settings saved to {config_file}")
+    else:
+        print(f"{config_file} already exists and was not changed; "
+              f"set host = \"{args.host}\" in it if needed.")
+    print("Start the sender with: offkey.py")
+    return 0
 
 
 def schedule_stats(link, interval: float, log: logging.Logger) -> None:
@@ -142,6 +180,8 @@ def main(argv=None) -> int:
         from core import capture, client, controller  # pylint: disable=import-outside-toplevel
         if args.init_key:
             return init_key(args.init_key, args.dry_run)
+        if args.pair:
+            return pair(args)
         settings = load_settings(args)
     except ModuleNotFoundError as error:
         print(f"error: {error}. Install the repo: pip install -r requirements.txt "

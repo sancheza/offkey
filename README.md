@@ -1,8 +1,8 @@
-# offkey
+# OffKey
 
 Ever wanted to interact with your Raspberry Pi appliance (whether it's Batocera, Retropie or other) but didn't want to connect a keyboard? Ever imagined it would be really convenient to issue keystrokes from your Mac? Well, now you can.
 
-** Introducing Offkey **
+**Introducing OffKey**
 
 Forward a Mac keyboard to a headless Raspberry Pi over Wi-Fi. The Pi receives each key through `/dev/uinput` as a physical USB keyboard: consoles, login prompts and evdev programs work with no desktop.
 
@@ -14,7 +14,7 @@ Forward a Mac keyboard to a headless Raspberry Pi over Wi-Fi. The Pi receives ea
 ## 1. Features
 
 - Press, release and held-modifier chords, with kernel auto-repeat on the Pi.
-- Encrypted, authenticated link (pre-shared key, ChaCha20-Poly1305).
+- Pair once with a 6-digit code; the link is encrypted and authenticated (ChaCha20-Poly1305).
 - Every held key is released within 3 seconds when the sender crashes, disconnects or goes silent.
 - Toggle chord (Control+Option+Command+K) arms and disarms forwarding; a panic chord releases everything.
 - A tap of Right Option (configurable) switches between sending to the Pi and typing on the Mac while armed.
@@ -25,7 +25,8 @@ Forward a Mac keyboard to a headless Raspberry Pi over Wi-Fi. The Pi receives ea
 ```
 git clone https://github.com/sancheza/offkey.git && cd offkey
 python3 -m venv .venv && .venv/bin/pip install -r requirements.txt && .venv/bin/pip install -e .
-.venv/bin/python scripts/offkey.py --init-key ~/.config/offkey/psk
+.venv/bin/python scripts/offkey.py --pair --host <pi host>
+.venv/bin/python scripts/offkey.py
 ```
 
 Pi install and service setup, macOS permissions, configuration and first run: [docs/usage.md](docs/usage.md).
@@ -44,9 +45,9 @@ Pi install and service setup, macOS permissions, configuration and first run: [d
 
 | File | Written by | Purpose |
 |---|---|---|
-| Pre-shared key file at the path given to `--init-key` | `offkey.py --init-key` | Shared secret, mode 600. Name it to match `*.psk` or `*.key`; the repo's `.gitignore` ignores both patterns. `--init-key` warns when the path is inside an unignored git work tree. |
+| Pre-shared key file (default `~/.config/offkey/psk`, `%APPDATA%\offkey\psk` on Windows) | `offkey.py --pair`, `offkey.py --init-key` | Shared secret, mode 600. Name it to match `*.psk` or `*.key`; the repo's `.gitignore` ignores both patterns. `--init-key` warns when the path is inside an unignored git work tree. |
 
-`offkeyd` writes no files; its logs go to standard output. The Pi setup in [docs/usage.md](docs/usage.md) installs system files (`/etc/offkey/`, a udev rule, a systemd unit, a module-load file).
+`offkey.py --pair` also writes `offkey.toml` next to the key file if none exists. `offkeyd.py --pair` writes the Pi's key file (default `/etc/offkey/psk`). `offkeyd` otherwise writes no files; its logs go to standard output. The Pi setup in [docs/usage.md](docs/usage.md) installs system files (`/etc/offkey/`, a udev rule, a systemd unit, a module-load file).
 
 ## 5. Tests and CI
 

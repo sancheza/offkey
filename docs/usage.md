@@ -10,9 +10,11 @@ Install, configure and operate `offkey` (Mac) and `offkeyd` (Raspberry Pi).
 | Windows (alternate to the Mac) | Windows 10 or later, Python 3.11+ from python.org, Git for Windows | `py --version` |
 | Pi | Raspberry Pi OS Bookworm or later, `sudo` access, internet access | `python3 --version` |
 | Batocera (alternate to the Pi) | Python 3.11+ (Batocera ships 3.12), root login over SSH | `python3 --version` |
-| Network | Mac reaches the Pi on TCP port 7878; SSH from the Mac to the Pi to copy the key | `ssh <pi user>@<pi host> true` |
+| Network | The sender reaches the Pi on TCP ports 7878 (keys) and 7879 (pairing) | `ping <pi host>` |
 
 ## 2. Getting started
+
+The Pi runs `offkeyd` as a service. The sender pairs with it once using a 6-digit code; no key file is copied by hand.
 
 ### Step 1. Install on the Mac
 
@@ -42,24 +44,7 @@ offkey 0.1.0
 > .venv\Scripts\python scripts\offkey.py -v
 > ```
 
-### Step 2. Create the shared key
-
-**Starting Host & Directory:** Mac, `offkey/`.
-
-```
-.venv/bin/python scripts/offkey.py --init-key ~/.config/offkey/psk
-```
-
-```
-wrote /Users/<you>/.config/offkey/psk. Copy the same file to the Pi (mode 600).
-```
-
-> [!NOTE]
-> `--dry-run` shows the target path without writing. An existing file is never overwritten.
-
-> **Windows** (Not verified): `.venv\Scripts\python scripts\offkey.py --init-key "$env:APPDATA\offkey\psk"`, then `scp "$env:APPDATA\offkey\psk" <pi user>@<pi host>:/tmp/offkey.psk`.
-
-### Step 3. Install on the Pi
+### Step 2. Install on the Pi
 
 **Starting Host & Directory:** Pi, any directory.
 
@@ -79,39 +64,30 @@ python3 -m venv .venv
 offkeyd 0.1.0
 ```
 
-> **Batocera** (root account; no `apt`; `git` may be absent). Verified 2026-12-21:
+> **Batocera** (root account; no `apt`; `git` may be absent). Verified 2026-12-21 except installing `spake2`, added afterwards:
 >
 > ```
 > mkdir -p /userdata/system/offkey && cd /userdata/system/offkey
 > curl -fsSL https://github.com/sancheza/offkey/archive/refs/heads/main.tar.gz | tar xz --strip-components=1
 > python3 -m venv .venv
-> .venv/bin/python -m pip install cryptography
+> .venv/bin/python -m pip install cryptography spake2
 > .venv/bin/python -m pip install --no-deps -e .
 > .venv/bin/python scripts/offkeyd.py -v
 > ```
 >
 > `/userdata` is a separate ext4 partition; the root filesystem is an overlay.
 
-### Step 4. Set up the Pi service
+### Step 3. Start the Pi service
 
-**Starting Host & Directory:** Mac, for the `scp` line; then Pi, `/opt/offkey`.
-
-Copy the key to the Pi:
-
-```
-scp ~/.config/offkey/psk <pi user>@<pi host>:/tmp/offkey.psk
-```
-
-On the Pi, run the tasks in order:
+**Starting Host & Directory:** Pi, `/opt/offkey`.
 
 | # | Task | Command |
 |---|---|---|
 | 1 | Create the service account | `sudo useradd --system --no-create-home --shell /usr/sbin/nologin offkey` |
 | 2 | Load `uinput` at boot | `sudo cp systemd/offkey-uinput.conf /etc/modules-load.d/ && sudo modprobe uinput` |
 | 3 | Grant device access | `sudo cp systemd/99-offkey-uinput.rules /etc/udev/rules.d/ && sudo udevadm control --reload && sudo udevadm trigger` |
-| 4 | Install the configuration | `sudo mkdir -p /etc/offkey && sudo cp config/offkeyd.toml /etc/offkey/` |
-| 5 | Install the key | `sudo install -o offkey -g offkey -m 600 /tmp/offkey.psk /etc/offkey/psk && rm /tmp/offkey.psk` |
-| 6 | Start the service | `sudo cp systemd/offkeyd.service /etc/systemd/system/ && sudo systemctl enable --now offkeyd` |
+| 4 | Install the configuration | `sudo install -d -o offkey -g offkey -m 750 /etc/offkey && sudo cp config/offkeyd.toml /etc/offkey/` |
+| 5 | Start the service | `sudo cp systemd/offkeyd.service /etc/systemd/system/ && sudo systemctl enable --now offkeyd` |
 
 Confirm:
 
@@ -123,27 +99,55 @@ systemctl is-active offkeyd
 active
 ```
 
-If the state is `failed`, read the reason with `journalctl -u offkeyd -n 20`.
+The service runs before pairing and refuses every sender until a key exists. If the state is `failed`, read the reason with `journalctl -u offkeyd -n 20`.
 
 > [!NOTE]
 > Disable Wi-Fi power saving to reduce latency spikes: `sudo iw dev wlan0 set power_save off`.
 
 > **Batocera.** The daemon runs as root, so there is no `offkey` account, udev rule or module file.
 >
-> 1. On Batocera: `mkdir -p /userdata/system/offkey-config /userdata/system/services`
-> 2. On the Mac: `scp ~/.config/offkey/psk root@<batocera host>:/userdata/system/offkey-config/psk`
-> 3. On Batocera: `chmod 600 /userdata/system/offkey-config/psk`
-> 4. Test in the foreground (verified 2026-12-21). Expected output: `INFO listening on 0.0.0.0:7878`. Leave it running and continue with Step 6 on the Mac; stop it with Control+C when done.
+> 1. `mkdir -p /userdata/system/offkey-config /userdata/system/services`
+> 2. Install the service (Not verified): `cp /userdata/system/offkey/batocera/offkeyd /userdata/system/services/offkeyd && chmod +x /userdata/system/services/offkeyd`
+> 3. `batocera-services enable offkeyd`, then `batocera-services start offkeyd`
+> 4. `/userdata/system/services/offkeyd status` prints `offkeyd is running`; the log is `/userdata/system/logs/offkeyd.log`.
 >
->    ```
->    cd /userdata/system/offkey && .venv/bin/python scripts/offkeyd.py --psk-file /userdata/system/offkey-config/psk
->    ```
->
-> Install the service (Not verified):
->
-> 5. On Batocera: `cp /userdata/system/offkey/batocera/offkeyd /userdata/system/services/offkeyd && chmod +x /userdata/system/services/offkeyd`
-> 6. On Batocera: `batocera-services enable offkeyd`, then `batocera-services start offkeyd`
-> 7. On Batocera: `/userdata/system/services/offkeyd status` prints `offkeyd is running`; the log is `/userdata/system/logs/offkeyd.log`.
+> To test in the foreground instead (verified 2026-12-21), run `cd /userdata/system/offkey && .venv/bin/python scripts/offkeyd.py --psk-file /userdata/system/offkey-config/psk`. Expected output: `INFO listening on 0.0.0.0:7878`.
+
+### Step 4. Pair the sender with the Pi
+
+Pairing agrees on the key from a 6-digit code. The Pi accepts 3 wrong codes and closes the window after 2 minutes.
+
+**Starting Host & Directory:** Pi, any directory (run this first).
+
+```
+sudo -u offkey /opt/offkey/.venv/bin/python /opt/offkey/scripts/offkeyd.py --pair --psk-file /etc/offkey/psk
+```
+
+```
+Pairing code: 123456
+Enter it on the other computer within 120 seconds (port 7879).
+```
+
+(Format; the code differs each time.) **Starting Host & Directory:** Mac, `offkey/`.
+
+```
+.venv/bin/python scripts/offkey.py --pair --host <pi host>
+```
+
+```
+Enter the 6-digit code shown on the Pi: 123456
+Paired. Key saved to /Users/<you>/.config/offkey/psk
+Settings saved to /Users/<you>/.config/offkey/offkey.toml
+Start the sender with: offkey.py
+```
+
+The Pi prints `paired with <Mac address>; key written to /etc/offkey/psk`.
+
+> **Batocera:** run `cd /userdata/system/offkey && .venv/bin/python scripts/offkeyd.py --pair --psk-file /userdata/system/offkey-config/psk` as the first command (root).
+
+> **Windows** (Not verified): `.venv\Scripts\python scripts\offkey.py --pair --host <pi host>`. The key and settings are saved under `%APPDATA%\offkey`.
+
+> **Without pairing** (scripted setups): create a key with `offkey.py --init-key <path>`, copy it to the Pi (mode 600) as the file named by `psk_file`, and pass `--psk-file` to the sender.
 
 ### Step 5. Grant macOS permissions
 
@@ -155,17 +159,8 @@ Add the terminal (or app) that runs `offkey` to **System Settings > Privacy & Se
 
 **Starting Host & Directory:** Mac, `offkey/`.
 
-Create the configuration and set the Pi's host name or address:
-
 ```
-mkdir -p ~/.config/offkey
-cp config/offkey.toml ~/.config/offkey/offkey.toml
-```
-
-Edit `host` in `~/.config/offkey/offkey.toml`, then run:
-
-```
-.venv/bin/python scripts/offkey.py --config ~/.config/offkey/offkey.toml
+.venv/bin/python scripts/offkey.py
 ```
 
 ```
@@ -173,9 +168,9 @@ INFO connected to <pi host>:7878
 INFO ready: press the toggle chord to arm
 ```
 
-> **Windows** (Not verified): `copy config\offkey.toml "$env:APPDATA\offkey\offkey.toml"`, edit `host`, then `.venv\Scripts\python scripts\offkey.py --config "$env:APPDATA\offkey\offkey.toml"`.
+The sender reads `~/.config/offkey/offkey.toml`, which pairing created. Use `--config <file>` for another file, or `--host <pi host> --psk-file <file>` to run without one.
 
-> **Without a config file** (verified 2026-12-21): `.venv/bin/python scripts/offkey.py --host <pi host> --psk-file ~/.config/offkey/psk`
+> **Windows** (Not verified): `.venv\Scripts\python scripts\offkey.py`
 
 ### Step 7. Verify on the Pi
 
@@ -258,6 +253,7 @@ Chord names: `ctrl`, `shift`, `alt`, `meta` (either side), or a key from `core/k
 |---|---|---|---|
 | `server` | `listen` | `0.0.0.0` | Bind address |
 | `server` | `port` | `7878` | TCP port |
+| `server` | `pair_port` | `7879` | TCP port used while pairing |
 | `server` | `timeout_s` | `3.0` | Silence before held keys are released |
 | `server` | `device_name` | `offkeyd virtual keyboard` | Virtual keyboard name |
 | `security` | `psk_file` | none (required) | Key file path |
@@ -269,9 +265,11 @@ Chord names: `ctrl`, `shift`, `alt`, `meta` (either side), or a key from `core/k
 | both | `-h`, `-v` | Help, version |
 | both | `--config`, `--port`, `--psk-file`, `--log-level` | Configuration overrides and log level |
 | `offkey` | `--host` | Pi address |
+| `offkey` | `--pair`, `--pair-port` | Pair with the Pi using the 6-digit code; pairing port |
 | `offkey` | `--init-key PATH`, `--dry-run` | Create a key file; preview |
 | `offkey` | `--stats-interval N` | Seconds between latency summaries (default 60, 0 disables) |
 | `offkeyd` | `--listen`, `--timeout` | Bind address; silence timeout |
+| `offkeyd` | `--pair`, `--pair-port` | Show a 6-digit code and wait for one pairing; pairing port |
 
 ## 6. Troubleshooting
 
@@ -282,5 +280,8 @@ Chord names: `ctrl`, `shift`, `alt`, `meta` (either side), or a key from `core/k
 | `cannot open /dev/uinput` | Module not loaded or no device access | Step 4, tasks 2–3; run as user `offkey` |
 | `connect ... failed` repeating | Pi unreachable, wrong port, or different key | `systemctl status offkeyd`; compare the key files |
 | `... is readable by others` | Key file permissions | `chmod 600 <file>` |
+| `the code was wrong or the pairing window has closed` | Wrong digits, 3 wrong codes, or 2 minutes passed | Run `offkeyd.py --pair` on the Pi again and enter the new code |
+| `cannot reach <pi host>:7879` | `--pair` not running on the Pi, or port 7879 blocked | Start `offkeyd.py --pair` first |
+| `no usable key ... pair with offkeyd.py --pair` in the daemon log | The Pi has no key file yet | Step 4 |
 | `not connected; cannot arm` | No session | Wait for the `connected` line |
 | A key does nothing while armed | Paused state | Tap the latch key; the status line shows `ARMED` |

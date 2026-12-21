@@ -19,7 +19,7 @@ Design details: [architecture.md](architecture.md). Requirements and their statu
 | 2 | Chords and held modifiers | Modifiers stay held across multi-key actions; no escape-sequence translation |
 | 3 | Keep the Mac usable | A hotkey arms and disarms forwarding; unarmed, every key stays on the Mac |
 | 4 | Network drop or sender crash | The Pi releases every held key within 3 seconds |
-| 5 | Shared or multi-VLAN Wi-Fi | Every frame is encrypted and authenticated with a pre-shared key |
+| 5 | Shared or multi-VLAN Wi-Fi | Every frame is encrypted and authenticated with a pre-shared key, set up by pairing with a 6-digit code |
 
 ## 3. Comparison with other tools
 

@@ -64,6 +64,19 @@ A wrong key fails the tag check at step 4 and the server closes the socket.
 
 TCP uses `TCP_NODELAY`. One event is one frame.
 
+### 3.1 Pairing
+
+Run by `offkeyd.py --pair` on the Pi and `offkey.py --pair` on the sender, on a separate TCP port (7879) that is open only during pairing.
+
+| Step | Direction | Content |
+|---|---|---|
+| 1 | Sender to Pi | `OFKP` + SPAKE2 message (33 bytes), password = the 6-digit code |
+| 2 | Pi to sender | SPAKE2 message (33 bytes) |
+| 3 | Sender to Pi | HMAC confirmation (32 bytes) |
+| 4 | Pi to sender | HMAC confirmation (32 bytes), sent only if step 3 matched |
+
+Both sides derive the 32-byte pre-shared key from the SPAKE2 key with HKDF-SHA256 and write it to the key file (mode 600). A wrong code makes the Pi close the connection; 3 wrong codes or 2 minutes end the window. `offkeyd` reads the key file for every connection, so pairing needs no restart.
+
 ## 4. Sessions and key release
 
 One session is active at a time. The daemon keeps one held-key set for the virtual keyboard.

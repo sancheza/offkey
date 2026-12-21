@@ -6,6 +6,7 @@ key events into the kernel through /dev/uinput. Held keys are released when
 the sender disconnects, goes silent past the timeout, or is replaced.
 
 Usage:
+    offkeyd.py --pair --psk-file /etc/offkey/psk
     offkeyd.py --psk-file /etc/offkey/psk
     offkeyd.py --config /etc/offkey/offkeyd.toml
     offkeyd.py --psk-file /etc/offkey/psk --listen 192.168.1.50 --port 7878
@@ -13,6 +14,7 @@ Usage:
 
 import argparse
 import logging
+import os
 import signal
 import sys
 
@@ -28,6 +30,10 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--listen", help="address to bind (default 0.0.0.0)")
     parser.add_argument("--port", type=int, help=f"TCP port (default {DEFAULT_PORT})")
     parser.add_argument("--psk-file", help="file holding the pre-shared key (hex)")
+    parser.add_argument("--pair", action="store_true",
+                        help="show a 6-digit code and wait for offkey to pair, then exit")
+    parser.add_argument("--pair-port", type=int,
+                        help="TCP port for pairing (default 7879)")
     parser.add_argument("--timeout", type=float,
                         help="seconds of silence before keys are released (default 3)")
     parser.add_argument("--log-level", default="INFO",
@@ -42,7 +48,7 @@ def load_settings(args: argparse.Namespace) -> dict:
         OSError: If a file cannot be read.
         ValueError: If the config or key file is invalid.
     """
-    from core import config, secure_channel  # pylint: disable=import-outside-toplevel
+    from core import config  # pylint: disable=import-outside-toplevel
 
     cfg = config.load(args.config)
     psk_file = args.psk_file or config.get(cfg, "security", "psk_file", None)
@@ -53,8 +59,27 @@ def load_settings(args: argparse.Namespace) -> dict:
         "port": args.port or config.get(cfg, "server", "port", DEFAULT_PORT),
         "timeout": args.timeout or float(config.get(cfg, "server", "timeout_s", 3.0)),
         "name": config.get(cfg, "server", "device_name", "offkeyd virtual keyboard"),
-        "psk": secure_channel.load_psk_file(psk_file),
+        "pair_port": args.pair_port or config.get(cfg, "server", "pair_port", 7879),
+        "psk_file": psk_file,
     }
+
+
+def run_pairing(settings: dict) -> int:
+    """Show a code and wait for one pairing."""
+    from core import pairing  # pylint: disable=import-outside-toplevel
+
+    code = pairing.generate_code()
+    print(f"Pairing code: {code}", flush=True)
+    print(f"Enter it on the other computer within {int(pairing.DEFAULT_WINDOW_S)} "
+          f"seconds (port {settings['pair_port']}).", flush=True)
+    try:
+        ok = pairing.serve(settings["listen"], settings["pair_port"], code,
+                           settings["psk_file"],
+                           say=lambda line: print(line, flush=True))
+    except OSError as error:
+        print(f"error: {error}", file=sys.stderr)
+        return 1
+    return 0 if ok else 1
 
 
 def open_sink(name: str):
@@ -73,7 +98,7 @@ def main(argv=None) -> int:
     """Entry point."""
     args = build_parser().parse_args(argv)
     try:
-        from core import daemon  # pylint: disable=import-outside-toplevel
+        from core import daemon, secure_channel  # pylint: disable=import-outside-toplevel
         settings = load_settings(args)
     except ModuleNotFoundError as error:
         print(f"error: {error}. Install the repo: pip install -r requirements.txt "
@@ -83,13 +108,21 @@ def main(argv=None) -> int:
         print(f"error: {error}", file=sys.stderr)
         return 1
 
+    if args.pair:
+        return run_pairing(settings)
+
     logging.basicConfig(level=args.log_level, stream=sys.stdout,
                         format="%(levelname)s %(message)s")
+    if not os.path.exists(settings["psk_file"]):
+        logging.getLogger("offkeyd").warning(
+            "not paired yet: run `offkeyd.py --pair --psk-file %s`", settings["psk_file"])
     sink = open_sink(settings["name"])
     if sink is None:
         return 1
 
-    server = daemon.Daemon(sink, settings["psk"], timeout_s=settings["timeout"])
+    psk_file = settings["psk_file"]
+    server = daemon.Daemon(sink, lambda: secure_channel.load_psk_file(psk_file),
+                           timeout_s=settings["timeout"])
     try:
         server.listen(settings["listen"], settings["port"])
     except OSError as error:
