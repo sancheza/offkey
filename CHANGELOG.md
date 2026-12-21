@@ -4,6 +4,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/2.0.0/). Versions follo
 
 ## Unreleased
 
+### Fixed
+
+- Windows: pairing wrote a key path that is invalid in TOML; the key file mode check rejected every key file; round-trip times were quantized to 15.6 ms.
+
 ### Added
 
 - Attack tests for the encrypted channel (`tests/test_security.py`); threat model and known limitations in `SECURITY.md`.

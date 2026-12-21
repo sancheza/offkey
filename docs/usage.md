@@ -157,7 +157,7 @@ The Pi prints `paired with <Mac address>; key written to /etc/offkey/psk`.
 
 > **Batocera** (verified 2026-12-21): run `cd /userdata/system/offkey && .venv/bin/python scripts/offkeyd.py --pair --psk-file /userdata/system/offkey-config/psk` as the first command (root). The running service picks up the new key without a restart.
 
-> **Windows** (Not verified): `.venv\Scripts\python scripts\offkey.py --pair --host <pi host>`. The key and settings are saved under `%APPDATA%\offkey`.
+> **Windows** (verified 2026-12-21): `.venv\Scripts\python scripts\offkey.py --pair --host <pi host>`. The key and settings are saved under `%APPDATA%\offkey`.
 
 > **Without pairing** (scripted setups): create a key with `offkey.py --init-key <path>`, copy it to the Pi (mode 600) as the file named by `psk_file`, and pass `--psk-file` to the sender.
 
@@ -165,7 +165,7 @@ The Pi prints `paired with <Mac address>; key written to /etc/offkey/psk`.
 
 Add the terminal (or app) that runs `offkey` to **System Settings > Privacy & Security > Input Monitoring** and **Accessibility**. Restart `offkey` afterwards.
 
-> **Windows** (Not verified): no permission is needed. Run `offkey` in a normal desktop terminal. A hook does not see keys typed into windows that run as administrator; to forward those, start the terminal with **Run as administrator**.
+> **Windows**: no permission is needed (verified 2026-12-21 that the hook installs from a normal session). Run `offkey` in a normal desktop terminal. A hook does not see keys typed into windows that run as administrator; to forward those, start the terminal with **Run as administrator**.
 
 ### Step 6. Run the sender
 
@@ -193,7 +193,7 @@ Log
 
 The sender reads `~/.config/offkey/offkey.toml`, which pairing created. Use `--config <file>` for another file, or `--host <pi host> --psk-file <file>` to run without one.
 
-> **Windows** (Not verified): `.venv\Scripts\python scripts\offkey.py`
+> **Windows** (connection verified 2026-12-21; the full-screen interface and the physical keyboard are Not verified): `.venv\Scripts\python scripts\offkey.py`
 
 ### Step 7. Verify on the Pi
 

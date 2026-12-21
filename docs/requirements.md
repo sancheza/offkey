@@ -54,7 +54,7 @@ Each requirement has an ID. **Status** is `Verified` (tested), `Partly verified`
 | P1 | Client: latest macOS on Apple Silicon, Python 3.11+ | Verified (Python 3.15, macOS) |
 | P2 | Missing Input Monitoring or Accessibility access ends startup with instructions | Partly verified |
 | P3 | Daemon: Raspberry Pi OS (Linux) with the `uinput` module and Python 3.11+ | Not verified |
-| P6 | Client: Windows 10 or later, Python 3.11+, low-level keyboard hook | Partly verified (key map unit-tested; hook Not verified) |
+| P6 | Client: Windows 10 or later, Python 3.11+, low-level keyboard hook | Verified 2026-12-21 on Windows 11, Python 3.11: install, all tests pass, hook installs, scan-code mapping, auto-repeat dropped, key hiding (using injected keys), pairing, connection (round trip p50 5.7 ms to Batocera over Wi-Fi). Not verified: physical keyboard, `windows-curses` interface, windows that run as administrator |
 | P4 | Configuration in TOML; command-line flags override it | Verified |
 | P5 | Daemon on Batocera (aarch64, Python 3.12.8, run as root) | Verified 2026-12-21: foreground, service (`batocera-services` enable, start, stop, restart, status), pairing, start at boot after a reboot (service listening about a minute after power-up) |
 
