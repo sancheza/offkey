@@ -30,22 +30,14 @@ case "$1" in
         fi
         mkdir -p "${HOME}/logs"
         cd "${dir}" || exit 1
-        # A Batocera update can replace the system Python, which leaves the
-        # virtual environment without its packages. Say so in the log.
-        if ! "${dir}/.venv/bin/python" -c "import core, cryptography, spake2" 2> "${logfile}"; then
-            {
-                echo "error: the Python environment in ${dir}/.venv does not work."
-                echo "The system Python is $(/usr/bin/python3 --version 2>&1); a Batocera update may have replaced it."
-                echo "Rebuild it:"
-                echo "  cd ${dir} && rm -rf .venv && python3 -m venv .venv"
-                echo "  .venv/bin/python -m pip install cryptography spake2"
-                echo "  .venv/bin/python -m pip install --no-deps -e ."
-                echo "Then run: batocera-services restart ${service}"
-            } >> "${logfile}"
-            exit 1
-        fi
-        # Run in the background: the boot sequence waits for this script to exit.
-        "${dir}/.venv/bin/python" scripts/offkeyd.py --psk-file "${psk}" > "${logfile}" 2>&1 &
+        # In the background, so the boot sequence does not wait. ensure_env.py
+        # rebuilds a broken environment (a Batocera update can replace the
+        # system Python) and waits for the network if it needs to; then
+        # offkeyd takes the place of this shell.
+        (
+            /usr/bin/python3 scripts/ensure_env.py --repo "${dir}" || exit 1
+            exec "${dir}/.venv/bin/python" scripts/offkeyd.py --psk-file "${psk}"
+        ) > "${logfile}" 2>&1 &
         echo $! > "${pidfile}"
         ;;
     stop)

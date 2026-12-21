@@ -6,9 +6,13 @@ Wants=network-online.target
 [Service]
 User=offkey
 Group=offkey
+# Rebuild the Python environment if a system update broke it. "+" runs this
+# line with full privileges so it can write /opt/offkey/.venv.
+ExecStartPre=+/usr/bin/python3 /opt/offkey/scripts/ensure_env.py --repo /opt/offkey
 ExecStart=/opt/offkey/.venv/bin/python /opt/offkey/scripts/offkeyd.py --config /etc/offkey/offkeyd.toml
+TimeoutStartSec=900
 Restart=on-failure
-RestartSec=2
+RestartSec=5
 NoNewPrivileges=yes
 ProtectSystem=strict
 ProtectHome=yes

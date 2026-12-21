@@ -12,3 +12,4 @@ Decisions specific to `offkey`. Format and lifecycle: dev ADR 0001.
 | [0006](0006-terminal-interface.md) | Full-screen terminal interface for the sender | Accepted |
 | [0007](0007-security-review-decisions.md) | Security review decisions | Accepted |
 | [0008](0008-keystroke-acknowledgements.md) | Acknowledge each key so the sender can measure keystroke latency | Accepted |
+| [0009](0009-self-repairing-python-environment.md) | Rebuild the Python environment automatically | Accepted |

@@ -70,6 +70,8 @@ active
 
 The service runs before pairing and refuses every sender until a key exists. If the state is `failed`, read the reason with `journalctl -u offkeyd -n 20`.
 
+Before every start the unit runs `scripts/ensure_env.py`, which rebuilds `/opt/offkey/.venv` when an operating system update has replaced the system Python (Not verified on Raspberry Pi OS). A rebuild needs the network and retries for up to 10 minutes.
+
 </details>
 
 <details>
@@ -111,7 +113,7 @@ Expected output of the confirm step:
 offkeyd is running
 ```
 
-After `batocera-services stop offkeyd` it prints `offkeyd is stopped`. If the status says stopped after a reboot, read the log: a Batocera update can replace the system Python and leave `.venv` without its packages (see Troubleshooting). The log is `/userdata/system/logs/offkeyd.log`; `batocera-services list user` lists the service names.
+After `batocera-services stop offkeyd` it prints `offkeyd is stopped`. The service script runs `scripts/ensure_env.py` on every start: when a Batocera update has replaced the system Python and `.venv` no longer works, it rebuilds `.venv` in the background (about 20 seconds with a network; verified 2026-12-21) and then starts `offkeyd`. The status reads `offkeyd is running` while the rebuild runs; the log shows its progress. The log is `/userdata/system/logs/offkeyd.log`; `batocera-services list user` lists the service names.
 
 To run in the foreground instead of as a service: `cd /userdata/system/offkey && .venv/bin/python scripts/offkeyd.py --psk-file /userdata/system/offkey-config/psk`. Expected output: `INFO:    listening on 0.0.0.0:7878`.
 
