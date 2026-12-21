@@ -34,7 +34,9 @@ LINUX = {
     "right": 106, "end": 107, "down": 108, "pagedown": 109, "insert": 110,
     "delete": 111, "kpequal": 117, "leftmeta": 125, "rightmeta": 126,
     "help": 138, "f13": 183, "f14": 184, "f15": 185, "f16": 186,
-    "f17": 187, "f18": 188, "f19": 189, "f20": 190,
+    "f17": 187, "f18": 188, "f19": 189, "f20": 190, "f21": 191,
+    "f22": 192, "f23": 193, "f24": 194, "numlock": 69, "scrolllock": 70,
+    "sysrq": 99, "pause": 119, "menu": 127,
 }
 
 # Generic chord names that match either side of a modifier.
@@ -125,3 +127,49 @@ def resolve_key(name: str) -> int:
     if key not in LINUX:
         raise ValueError(f"unknown key name: {name}")
     return LINUX[key]
+
+
+# Windows hardware scan codes (set 1) for extended keys, which the keyboard
+# sends with an E0 prefix. Non-extended keys 0x01-0x59 map to the Linux code
+# with the same number.
+_WIN_EXTENDED = {
+    0x1C: LINUX["kpenter"], 0x1D: LINUX["rightctrl"], 0x35: LINUX["kpslash"],
+    0x37: LINUX["sysrq"], 0x38: LINUX["rightalt"], 0x45: LINUX["numlock"],
+    0x47: LINUX["home"], 0x48: LINUX["up"], 0x49: LINUX["pageup"],
+    0x4B: LINUX["left"], 0x4D: LINUX["right"], 0x4F: LINUX["end"],
+    0x50: LINUX["down"], 0x51: LINUX["pagedown"], 0x52: LINUX["insert"],
+    0x53: LINUX["delete"], 0x5B: LINUX["leftmeta"], 0x5C: LINUX["rightmeta"],
+    0x5D: LINUX["menu"],
+}
+_WIN_PLAIN_MAX = 0x59
+_VK_PAUSE = 0x13
+_VK_NUMLOCK = 0x90
+_VK_F13 = 0x7C
+_VK_F24 = 0x87
+_LINUX_CODES = set(LINUX.values())
+
+
+def windows_to_linux(scan_code: int, extended: bool, vk_code: int = 0) -> Optional[int]:
+    """Map a Windows keyboard hook event to a Linux key code.
+
+    Args:
+        scan_code: `scanCode` from the low-level keyboard hook.
+        extended: True when the hook flags the key as extended (E0 prefix).
+        vk_code: `vkCode`, used for keys whose scan code is ambiguous.
+
+    Returns:
+        The Linux code, or None if the key has no Linux equivalent.
+    """
+    if vk_code == _VK_PAUSE:
+        return LINUX["pause"]
+    if vk_code == _VK_NUMLOCK:
+        return LINUX["numlock"]
+    if _VK_F13 <= vk_code <= _VK_F24:
+        return LINUX["f13"] + (vk_code - _VK_F13)
+    if extended:
+        return _WIN_EXTENDED.get(scan_code)
+    if scan_code == 0x59:
+        return LINUX["kpequal"]
+    if 1 <= scan_code <= _WIN_PLAIN_MAX and scan_code in _LINUX_CODES:
+        return scan_code
+    return None

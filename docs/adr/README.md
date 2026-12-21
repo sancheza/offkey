@@ -7,3 +7,4 @@ Decisions specific to `offkey`. Format and lifecycle: dev ADR 0001.
 | [0001](0001-network-keyboard-bridge-design.md) | Network keyboard bridge design | Accepted |
 | [0002](0002-uinput-through-the-standard-library.md) | Write the virtual keyboard with the standard library | Accepted |
 | [0003](0003-latch-key-pauses-forwarding.md) | A latch key switches between the Pi and the Mac | Accepted |
+| [0004](0004-windows-client.md) | Windows sender with a low-level keyboard hook | Accepted |

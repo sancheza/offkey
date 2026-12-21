@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """offkey.py
 
-macOS sender: captures the keyboard system-wide and forwards it to offkeyd on
+Sender for macOS and Windows: captures the keyboard system-wide and forwards it to offkeyd on
 a Raspberry Pi. Toggle forwarding with the toggle chord (default
 ctrl+alt+meta+k, i.e. Control+Option+Command+K); the panic chord (default
 ctrl+alt+meta+esc) disarms and releases every key on the Pi.
@@ -20,6 +20,7 @@ import signal
 import subprocess
 import sys
 import threading
+import time
 
 VERSION = "0.1.0"
 DEFAULT_PORT = 7878
@@ -138,14 +139,13 @@ def main(argv=None) -> int:
     """Entry point."""
     args = build_parser().parse_args(argv)
     try:
-        from core import client, controller  # pylint: disable=import-outside-toplevel
+        from core import capture, client, controller  # pylint: disable=import-outside-toplevel
         if args.init_key:
             return init_key(args.init_key, args.dry_run)
-        from core import mac_capture  # pylint: disable=import-outside-toplevel
         settings = load_settings(args)
     except ModuleNotFoundError as error:
         print(f"error: {error}. Install the repo: pip install -r requirements.txt "
-              "&& pip install -e . (offkey runs on macOS).", file=sys.stderr)
+              "&& pip install -e .", file=sys.stderr)
         return 1
     except (OSError, ValueError) as error:
         print(f"error: {error}", file=sys.stderr)
@@ -162,15 +162,17 @@ def main(argv=None) -> int:
     ctl = controller.Controller(link, settings["toggle"], settings["panic"],
                                 latch=settings["latch"])
     ctl_holder["ctl"] = ctl
-    capture = mac_capture.Capture(ctl.handle, ctl.is_forwarding)
     try:
-        capture.start()
-    except mac_capture.CapturePermissionError as error:
+        keys = capture.create(ctl.handle, ctl.is_forwarding)
+        keys.start()
+    except capture.CaptureError as error:
         print(f"error: {error}", file=sys.stderr)
         return 1
 
+    quit_event = threading.Event()
+
     def stop(_signum, _frame):
-        capture.stop()
+        quit_event.set()
 
     signal.signal(signal.SIGINT, stop)
     signal.signal(signal.SIGTERM, stop)
@@ -184,8 +186,10 @@ def main(argv=None) -> int:
         schedule_stats(link, args.stats_interval, log)
 
     try:
-        capture.run()
+        while not quit_event.is_set():
+            time.sleep(0.2)
     finally:
+        keys.stop()
         ctl.disarm("exiting")
         link.stop()
         summary = link.stats.summary()

@@ -8,7 +8,7 @@ Forward a Mac keyboard to a headless Raspberry Pi over Wi-Fi. The Pi receives ea
 
 | Part | Runs on | Entry point |
 |---|---|---|
-| `offkey` | macOS (Apple Silicon) | `scripts/offkey.py` |
+| `offkey` | macOS (Apple Silicon) or Windows | `scripts/offkey.py` |
 | `offkeyd` | Raspberry Pi | `scripts/offkeyd.py` |
 
 ## 1. Features

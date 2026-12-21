@@ -6,6 +6,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/2.0.0/). Versions follo
 
 ### Added
 
+- Windows sender: low-level keyboard hook through `ctypes`, scan-code key map, `%APPDATA%\offkey` default location.
 - Latch key (default Right Option, set with `keys.latch`): a tap while armed switches between sending to the Pi and typing on the Mac.
 - Batocera service script (`batocera/offkeyd`) and install steps.
 

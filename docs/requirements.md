@@ -45,6 +45,7 @@ Each requirement has an ID. **Status** is `Verified` (tested), `Partly verified`
 | P1 | Client: latest macOS on Apple Silicon, Python 3.11+ | Verified (Python 3.15, macOS) |
 | P2 | Missing Input Monitoring or Accessibility access ends startup with instructions | Partly verified |
 | P3 | Daemon: Raspberry Pi OS (Linux) with the `uinput` module and Python 3.11+ | Not verified |
+| P6 | Client: Windows 10 or later, Python 3.11+, low-level keyboard hook | Partly verified (key map unit-tested; hook Not verified) |
 | P4 | Configuration in TOML; command-line flags override it | Verified |
 | P5 | Daemon on Batocera (aarch64, Python 3.12.8, run as root, foreground) | Verified 2026-12-21; service script Not verified |
 

@@ -7,6 +7,7 @@ Install, configure and operate `offkey` (Mac) and `offkeyd` (Raspberry Pi).
 | Item | Requirement | Check |
 |---|---|---|
 | Mac | macOS on Apple Silicon, Python 3.11+, Git | `python3 --version` |
+| Windows (alternate to the Mac) | Windows 10 or later, Python 3.11+ from python.org, Git for Windows | `py --version` |
 | Pi | Raspberry Pi OS Bookworm or later, `sudo` access, internet access | `python3 --version` |
 | Batocera (alternate to the Pi) | Python 3.11+ (Batocera ships 3.12), root login over SSH | `python3 --version` |
 | Network | Mac reaches the Pi on TCP port 7878; SSH from the Mac to the Pi to copy the key | `ssh <pi user>@<pi host> true` |
@@ -30,6 +31,17 @@ python3 -m venv .venv
 offkey 0.1.0
 ```
 
+> **Windows** (PowerShell; Not verified):
+>
+> ```
+> git clone https://github.com/sancheza/offkey.git
+> cd offkey
+> py -3 -m venv .venv
+> .venv\Scripts\python -m pip install -r requirements.txt
+> .venv\Scripts\python -m pip install -e .
+> .venv\Scripts\python scripts\offkey.py -v
+> ```
+
 ### Step 2. Create the shared key
 
 **Starting Host & Directory:** Mac, `offkey/`.
@@ -44,6 +56,8 @@ wrote /Users/<you>/.config/offkey/psk. Copy the same file to the Pi (mode 600).
 
 > [!NOTE]
 > `--dry-run` shows the target path without writing. An existing file is never overwritten.
+
+> **Windows** (Not verified): `.venv\Scripts\python scripts\offkey.py --init-key "$env:APPDATA\offkey\psk"`, then `scp "$env:APPDATA\offkey\psk" <pi user>@<pi host>:/tmp/offkey.psk`.
 
 ### Step 3. Install on the Pi
 
@@ -135,6 +149,8 @@ If the state is `failed`, read the reason with `journalctl -u offkeyd -n 20`.
 
 Add the terminal (or app) that runs `offkey` to **System Settings > Privacy & Security > Input Monitoring** and **Accessibility**. Restart `offkey` afterwards.
 
+> **Windows** (Not verified): no permission is needed. Run `offkey` in a normal desktop terminal. A hook does not see keys typed into windows that run as administrator; to forward those, start the terminal with **Run as administrator**.
+
 ### Step 6. Run the sender
 
 **Starting Host & Directory:** Mac, `offkey/`.
@@ -157,6 +173,8 @@ INFO connected to <pi host>:7878
 INFO ready: press the toggle chord to arm
 ```
 
+> **Windows** (Not verified): `copy config\offkey.toml "$env:APPDATA\offkey\offkey.toml"`, edit `host`, then `.venv\Scripts\python scripts\offkey.py --config "$env:APPDATA\offkey\offkey.toml"`.
+
 > **Without a config file** (verified 2026-12-21): `.venv/bin/python scripts/offkey.py --host <pi host> --psk-file ~/.config/offkey/psk`
 
 ### Step 7. Verify on the Pi
@@ -178,6 +196,8 @@ Select `offkeyd virtual keyboard`. Press Control+Option+Command+K on the Mac, th
 | Control+Option+Command+K | Arm or disarm forwarding |
 | Control+Option+Command+Esc | Disarm and release every key on the Pi |
 | Tap Right Option (while armed) | Switch between Armed (keys go to the Pi) and Paused (keys stay on the Mac) |
+
+On Windows, "Command" is the Windows key and "Option" is Alt, so the default toggle chord is Control+Alt+Windows+K. Windows reserves Ctrl+Alt+Del and Windows+L; they cannot be forwarded.
 
 A tap is a press and release with no other key between. Right Option held with another key is an ordinary modifier. The latch key is set in `offkey.toml` (section 4).
 
@@ -258,6 +278,7 @@ Chord names: `ctrl`, `shift`, `alt`, `meta` (either side), or a key from `core/k
 | Symptom | Cause | Fix |
 |---|---|---|
 | `Cannot create the keyboard event tap` | Missing Input Monitoring or Accessibility grant | Step 5; restart `offkey` |
+| `Windows refused the keyboard hook` | The hook could not be installed | Start `offkey` from a normal desktop terminal, not a service or SSH session |
 | `cannot open /dev/uinput` | Module not loaded or no device access | Step 4, tasks 2–3; run as user `offkey` |
 | `connect ... failed` repeating | Pi unreachable, wrong port, or different key | `systemctl status offkeyd`; compare the key files |
 | `... is readable by others` | Key file permissions | `chmod 600 <file>` |

@@ -4,11 +4,12 @@
 # pylint: disable=no-member
 
 import logging
+import threading
 from typing import Callable, Optional
 
 import Quartz
 
-from core import keymap
+from core import capture_error, keymap
 
 LOG = logging.getLogger("offkey")
 
@@ -28,13 +29,14 @@ _CAPS_LOCK = 57
 _DEVICE_BITS = 0x1 | 0x2 | 0x4 | 0x8 | 0x10 | 0x20 | 0x40 | 0x2000
 
 
-class CapturePermissionError(Exception):
+class CapturePermissionError(capture_error.CaptureError):
     """Input Monitoring or Accessibility access is missing."""
 
 
 class Capture:
-    """Runs a CGEventTap and reports key transitions.
+    """Runs a CGEventTap on a background thread and reports key transitions.
 
+    `on_key(linux_code, down)` returns True to suppress the event.
     macOS auto-repeat events are dropped for keys being forwarded.
     """
 
@@ -48,14 +50,42 @@ class Capture:
         self._is_forwarding = is_forwarding
         self._tap = None
         self._source = None
-        self._stopping = False
+        self._stopping = threading.Event()
+        self._ready = threading.Event()
+        self._error: Optional[Exception] = None
+        self._thread: Optional[threading.Thread] = None
 
     def start(self) -> None:
-        """Create the tap.
+        """Create the tap and start the capture thread.
 
         Raises:
             CapturePermissionError: If macOS refuses the tap.
         """
+        self._thread = threading.Thread(target=self._thread_main, daemon=True)
+        self._thread.start()
+        self._ready.wait(10)
+        if self._error is not None:
+            raise self._error
+
+    def stop(self) -> None:
+        """Stop the capture thread."""
+        self._stopping.set()
+        if self._thread is not None:
+            self._thread.join(timeout=2)
+
+    def _thread_main(self) -> None:
+        try:
+            self._create_tap()
+        except CapturePermissionError as error:
+            self._error = error
+            self._ready.set()
+            return
+        self._ready.set()
+        # Return to Python every 0.2 s so `stop` takes effect.
+        while not self._stopping.is_set():
+            Quartz.CFRunLoopRunInMode(Quartz.kCFRunLoopDefaultMode, 0.2, False)
+
+    def _create_tap(self) -> None:
         if not Quartz.CGPreflightListenEventAccess():
             Quartz.CGRequestListenEventAccess()
         mask = (Quartz.CGEventMaskBit(Quartz.kCGEventKeyDown)
@@ -73,18 +103,6 @@ class Capture:
         Quartz.CFRunLoopAddSource(
             Quartz.CFRunLoopGetCurrent(), self._source, Quartz.kCFRunLoopCommonModes)
         Quartz.CGEventTapEnable(self._tap, True)
-
-    def run(self) -> None:
-        """Run the event loop until `stop` is called.
-
-        The loop returns to Python every 0.2 s so signal handlers run.
-        """
-        while not self._stopping:
-            Quartz.CFRunLoopRunInMode(Quartz.kCFRunLoopDefaultMode, 0.2, False)
-
-    def stop(self) -> None:
-        """Stop the event loop (safe to call from a signal handler)."""
-        self._stopping = True
 
     def _callback(self, _proxy, event_type, event, _refcon):
         if event_type in (Quartz.kCGEventTapDisabledByTimeout,

@@ -6,7 +6,7 @@ offkey sends the keyboard of a Mac to a headless Raspberry Pi over Wi-Fi. The Pi
 
 | Part | Runs on | Role |
 |---|---|---|
-| `offkey` | macOS (Apple Silicon) | Captures keys system-wide, maps them to Linux key codes, sends them over an encrypted connection |
+| `offkey` | macOS (Apple Silicon) or Windows | Captures keys system-wide, maps them to Linux key codes, sends them over an encrypted connection |
 | `offkeyd` | Raspberry Pi | Authenticates the sender, writes the keys to a virtual keyboard in `/dev/uinput`, releases held keys when the sender goes away |
 
 Design details: [architecture.md](architecture.md). Requirements and their status: [requirements.md](requirements.md). Setup and daily use: [usage.md](usage.md).
@@ -44,6 +44,7 @@ No listed tool combines macOS system-wide key capture, an encrypted and authenti
 | Wi-Fi jitter | Power-save polling, beacon intervals, channel contention and roaming add occasional latency spikes. Disable Wi-Fi power saving on the Pi (`sudo iw dev wlan0 set power_save off`) |
 | Latency floor | Serialization, kernel scheduling, Wi-Fi delays and evdev dispatch add a fixed minimum. `offkey` reports round-trip percentiles |
 | macOS permissions | Key capture and suppression need Input Monitoring and Accessibility. A rebuilt or unsigned interpreter can lose the grant |
+| Windows capture | A hook does not see windows that run as administrator unless `offkey` does too; Ctrl+Alt+Del and Windows+L cannot be forwarded |
 | Input privilege | Access to `/dev/uinput` equals physical keyboard access. `offkeyd` runs as the dedicated `offkey` account with a scoped udev rule |
 | Layout | macOS and Linux differ in Command versus Super and in ISO versus ANSI. The mapping is in [architecture.md](architecture.md#6-key-mapping) |
 | Keys without a Linux code | Fn and media keys are not forwarded |

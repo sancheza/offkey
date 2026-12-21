@@ -7,7 +7,10 @@ How the sender and the daemon work and what they put on the network and the disk
 | Component | File | Role |
 |---|---|---|
 | Sender CLI | `scripts/offkey.py` | Parses configuration, wires the pieces, runs the capture loop |
-| Capture | `core/mac_capture.py` | `CGEventTap` on key down, key up and modifier changes; hides forwarded events from the Mac |
+| Capture (macOS) | `core/mac_capture.py` | `CGEventTap` on key down, key up and modifier changes; hides forwarded events from the Mac |
+| Capture (Windows) | `core/win_capture.py` | Low-level keyboard hook (`WH_KEYBOARD_LL`) through `ctypes`; hides forwarded events from Windows |
+| Capture selection | `core/capture.py` | Chooses the capture class for the operating system |
+| Paths | `core/paths.py` | Default configuration and key file locations |
 | Key map | `core/keymap.py` | macOS virtual keycode to Linux `KEY_*` code |
 | Controller | `core/controller.py` | Arm/disarm state, chord detection, which events are forwarded |
 | Client | `core/client.py` | Connection, reconnect, send queue, heartbeat, latency samples |
@@ -107,11 +110,14 @@ Defined in `core/keymap.py`. Command maps to Meta (Linux Super), Option to Alt, 
 | ISO keyboard, keycode 50 | `KEY_102ND` |
 | Fn, media keys | Not forwarded |
 
+Windows keys map by hardware scan code (the physical key position); extended keys (E0 prefix) use a separate table, and F13–F24 and Pause map by virtual key. The Left Control event that AltGr layouts add before Right Alt is ignored.
+
 ## 7. Threads
 
 | Program | Thread | Work |
 |---|---|---|
-| `offkey` | Main | Event tap run loop (wakes every 0.2 s for signals) |
+| `offkey` | Main | Waits for a signal; runs the interface |
+| `offkey` | Capture | macOS: event tap run loop (wakes every 0.2 s). Windows: keyboard hook message loop |
 | `offkey` | Connection | Connect, reconnect, receive `PONG`s |
 | `offkey` | Writer | Assign `seq`, encrypt, send |
 | `offkey` | Heartbeat | Queue `PING` |

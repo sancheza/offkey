@@ -67,3 +67,38 @@ def test_latency_percentiles():
     assert summary["count"] == 100
     assert summary["p50_ms"] == pytest.approx(50, abs=1)
     assert summary["max_ms"] == 100
+
+
+@pytest.mark.parametrize("scan,ext,vk,linux", [
+    (0x1E, False, 0x41, 30),    # A
+    (0x39, False, 0x20, 57),    # Space
+    (0x1C, False, 0x0D, 28),    # Enter
+    (0x1C, True, 0x0D, 96),     # keypad Enter
+    (0x1D, False, 0xA2, 29),    # Left Control
+    (0x1D, True, 0xA3, 97),     # Right Control
+    (0x38, True, 0xA5, 100),    # Right Alt
+    (0x5B, True, 0x5B, 125),    # Left Windows
+    (0x48, True, 0x26, 103),    # Up arrow
+    (0x48, False, 0x68, 72),    # keypad 8
+    (0x53, True, 0x2E, 111),    # Delete
+    (0x58, False, 0x7B, 88),    # F12
+    (0x56, False, 0xE2, 86),    # ISO key left of Z
+    (0x64, False, 0x7C, 183),   # F13 (by virtual key)
+    (0x45, True, 0x90, 69),     # Num Lock
+    (0x46, False, 0x91, 70),    # Scroll Lock
+    (0x1D, False, 0x13, 119),   # Pause (by virtual key)
+])
+def test_windows_mapping(scan, ext, vk, linux):
+    assert keymap.windows_to_linux(scan, ext, vk) == linux
+
+
+def test_windows_unmapped_returns_none():
+    assert keymap.windows_to_linux(0x7E, False, 0) is None
+    assert keymap.windows_to_linux(0x70, True, 0) is None
+
+
+def test_windows_plain_codes_are_all_valid_keys():
+    for scan in range(1, 0x5A):
+        code = keymap.windows_to_linux(scan, False, 0)
+        if code is not None:
+            assert protocol.MIN_KEY_CODE <= code <= protocol.MAX_KEY_CODE
