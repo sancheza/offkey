@@ -107,12 +107,16 @@ The service runs before pairing and refuses every sender until a key exists. If 
 > [!NOTE]
 > Disable Wi-Fi power saving to reduce latency spikes: `sudo iw dev wlan0 set power_save off`.
 
-> **Batocera.** The daemon runs as root, so there is no `offkey` account, udev rule or module file.
+> **Batocera** has no `systemctl`, `apt`, `useradd` or udev setup; the daemon runs as root and starts through `batocera-services`. Stop any foreground `offkeyd` first (Control+C), then run these as root. Not verified.
 >
-> 1. `mkdir -p /userdata/system/offkey-config /userdata/system/services`
-> 2. Install the service (Not verified): `cp /userdata/system/offkey/batocera/offkeyd /userdata/system/services/offkeyd && chmod +x /userdata/system/services/offkeyd`
-> 3. `batocera-services enable offkeyd`, then `batocera-services start offkeyd`
-> 4. `/userdata/system/services/offkeyd status` prints `offkeyd is running`; the log is `/userdata/system/logs/offkeyd.log`.
+> | # | Task | Command |
+> |---|---|---|
+> | 1 | Create the folders | `mkdir -p /userdata/system/offkey-config /userdata/system/services` |
+> | 2 | Install the service script | `cp /userdata/system/offkey/batocera/offkeyd /userdata/system/services/offkeyd && chmod +x /userdata/system/services/offkeyd` |
+> | 3 | Enable and start | `batocera-services enable offkeyd && batocera-services start offkeyd` |
+> | 4 | Confirm | `/userdata/system/services/offkeyd status` |
+>
+> Expected output of the confirm step: `offkeyd is running`. The log is `/userdata/system/logs/offkeyd.log`; the service names are listed by `batocera-services list user`.
 >
 > To test in the foreground instead (verified 2026-12-21), run `cd /userdata/system/offkey && .venv/bin/python scripts/offkeyd.py --psk-file /userdata/system/offkey-config/psk`. Expected output: `INFO listening on 0.0.0.0:7878`.
 
