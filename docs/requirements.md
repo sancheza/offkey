@@ -19,6 +19,10 @@ Each requirement has an ID. **Status** is `Verified` (tested), `Partly verified`
 | F12 | The latch key is set in `offkey.toml`; `none` disables it | `tests/test_controller.py`, `scripts/offkey.py` | Partly verified |
 | F8 | Only keyboard codes 1–248 are accepted; button codes are rejected | `tests/test_protocol_and_keymap.py` | Verified |
 
+| U1 | A full-screen terminal interface shows the connection, state, latency and log; `--plain` and non-terminal output print log lines instead | `tests/test_tui.py` (screen content); drawn in a pseudo-terminal on macOS 2026-12-21 | Partly verified (Windows Not verified) |
+| U2 | First run without settings asks for the Pi address and pairs | `scripts/offkey.py` | Not verified |
+| U3 | Console log lines follow dev ADR 0020 (level colors, 8-character column, `NO_COLOR`) | `tests/test_tui.py` | Verified |
+
 ## 2. Fail-safe
 
 | ID | Requirement | Check | Status |

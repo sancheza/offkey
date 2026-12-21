@@ -9,3 +9,4 @@ Decisions specific to `offkey`. Format and lifecycle: dev ADR 0001.
 | [0003](0003-latch-key-pauses-forwarding.md) | A latch key switches between the Pi and the Mac | Accepted |
 | [0004](0004-windows-client.md) | Windows sender with a low-level keyboard hook | Accepted |
 | [0005](0005-pairing-with-a-six-digit-code.md) | Pair with a 6-digit code | Accepted |
+| [0006](0006-terminal-interface.md) | Full-screen terminal interface for the sender | Accepted |

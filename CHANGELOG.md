@@ -6,6 +6,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/2.0.0/). Versions follo
 
 ### Added
 
+- Full-screen terminal interface for the sender (`--plain` for log lines), first-run guide that asks for the Pi address and pairs, console log format following dev ADR 0020.
 - Pairing with a 6-digit code (`offkeyd.py --pair`, `offkey.py --pair`) replaces copying a key file; `offkeyd` reads the key file per connection and starts without one.
 - Windows sender: low-level keyboard hook through `ctypes`, scan-code key map, `%APPDATA%\offkey` default location.
 - Latch key (default Right Option, set with `keys.latch`): a tap while armed switches between sending to the Pi and typing on the Mac.

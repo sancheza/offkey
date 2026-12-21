@@ -7,7 +7,7 @@ Install, configure and operate `offkey` (Mac) and `offkeyd` (Raspberry Pi).
 | Item | Requirement | Check |
 |---|---|---|
 | Mac | macOS on Apple Silicon, Python 3.11+, Git | `python3 --version` |
-| Windows (alternate to the Mac) | Windows 10 or later, Python 3.11+ from python.org, Git for Windows | `py --version` |
+| Windows (alternate to the Mac) | Windows 10 or later, Python 3.11+ from python.org, Git for Windows. The interface uses `windows-curses`, installed by `requirements.txt`. | `py --version` |
 | Pi | Raspberry Pi OS Bookworm or later, `sudo` access, internet access | `python3 --version` |
 | Batocera (alternate to the Pi) | Python 3.11+ (Batocera ships 3.12), root login over SSH | `python3 --version` |
 | Network | The sender reaches the Pi on TCP ports 7878 (keys) and 7879 (pairing) | `ping <pi host>` |
@@ -163,10 +163,21 @@ Add the terminal (or app) that runs `offkey` to **System Settings > Privacy & Se
 .venv/bin/python scripts/offkey.py
 ```
 
+The sender opens a full-screen interface:
+
 ```
-INFO connected to <pi host>:7878
-INFO ready: press the toggle chord to arm
+offkey 0.1.0
+
+Pi        <pi host>:7878  connected
+State     DISARMED  keys stay on this computer
+Latency   waiting for samples
+...
+Log
+12:00:00 INFO:    connected to <pi host>:7878
+12:00:00 INFO:    ready: press the toggle chord to arm
 ```
+
+(Format; abbreviated.) If no settings exist, `offkey.py` asks for the Pi address and the pairing code first, so Step 4 on the Mac side can also happen here.
 
 The sender reads `~/.config/offkey/offkey.toml`, which pairing created. Use `--config <file>` for another file, or `--host <pi host> --psk-file <file>` to run without one.
 
@@ -186,6 +197,8 @@ Select `offkeyd virtual keyboard`. Press Control+Option+Command+K on the Mac, th
 
 ## 3. Daily use
 
+The interface shows the Pi address and connection, the state (DISARMED, ARMED, PAUSED), round-trip latency and a log. The interface receives keys only while disarmed or paused; while armed they go to the Pi.
+
 | Key (default) | Effect |
 |---|---|
 | Control+Option+Command+K | Arm or disarm forwarding |
@@ -204,17 +217,17 @@ A tap is a press and release with no other key between. Right Option held with a
 | `DISARMED: connection lost` | The link dropped; `offkey` reconnects and stays disarmed |
 | `not connected; cannot arm` | No session to the Pi |
 
-Stop `offkey` with Control+C; it disarms and releases the Pi's keys.
+Quit with `q` or Control+C (disarmed or paused); `offkey` disarms and releases the Pi's keys. Plain log lines are printed instead of the interface with `--plain`, or automatically when the output is not a terminal (for example when started from a script).
 
 ### 3.1 Measuring latency
 
-`offkey` logs round-trip percentiles every `--stats-interval` seconds and on exit:
+The interface shows the 50th, 95th and 99th percentile round-trip time of the heartbeat frames. With `--plain`, `offkey` logs the same figures every `--stats-interval` seconds and on exit:
 
 ```
-INFO rtt ms: {'count': 60, 'p50_ms': 3.1, 'p95_ms': 8.4, 'p99_ms': 14.0, 'max_ms': 21.3}
+INFO:    rtt ms: {'count': 60, 'p50_ms': 3.1, 'p95_ms': 8.4, 'p99_ms': 14.0, 'max_ms': 21.3}
 ```
 
-(Format; values depend on the network.) The figures are round trips for heartbeat frames; one-way latency is about half.
+(Format; values depend on the network.) One-way latency is about half of a round trip.
 
 ## 4. Configuration
 
@@ -266,6 +279,7 @@ Chord names: `ctrl`, `shift`, `alt`, `meta` (either side), or a key from `core/k
 | both | `--config`, `--port`, `--psk-file`, `--log-level` | Configuration overrides and log level |
 | `offkey` | `--host` | Pi address |
 | `offkey` | `--pair`, `--pair-port` | Pair with the Pi using the 6-digit code; pairing port |
+| `offkey` | `--plain` | Print log lines instead of the full-screen interface |
 | `offkey` | `--init-key PATH`, `--dry-run` | Create a key file; preview |
 | `offkey` | `--stats-interval N` | Seconds between latency summaries (default 60, 0 disables) |
 | `offkeyd` | `--listen`, `--timeout` | Bind address; silence timeout |

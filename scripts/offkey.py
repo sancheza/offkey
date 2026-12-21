@@ -47,6 +47,9 @@ def build_parser() -> argparse.ArgumentParser:
                         help="write a new random pre-shared key to PATH and exit")
     parser.add_argument("--dry-run", action="store_true",
                         help="with --init-key: report what would be written")
+    parser.add_argument("--plain", action="store_true",
+                        help="print log lines instead of the full-screen interface "
+                             "(used automatically when output is not a terminal)")
     parser.add_argument("--stats-interval", type=float, default=60.0,
                         help="seconds between latency summaries; 0 disables (default 60)")
     parser.add_argument("--log-level", default="INFO",
@@ -125,14 +128,17 @@ def load_settings(args: argparse.Namespace) -> dict:
         "host": host,
         "port": args.port or config.get(cfg, "target", "port", DEFAULT_PORT),
         "toggle": keymap.resolve_chord(config.get(cfg, "keys", "toggle", DEFAULT_TOGGLE)),
+        "toggle_names": list(config.get(cfg, "keys", "toggle", DEFAULT_TOGGLE)),
         "panic": keymap.resolve_chord(config.get(cfg, "keys", "panic", DEFAULT_PANIC)),
+        "panic_names": list(config.get(cfg, "keys", "panic", DEFAULT_PANIC)),
         "latch": _resolve_latch(config.get(cfg, "keys", "latch", DEFAULT_LATCH)),
+        "latch_name": str(config.get(cfg, "keys", "latch", DEFAULT_LATCH)),
         "heartbeat": float(config.get(cfg, "timing", "heartbeat_s", 1.0)),
         "psk": secure_channel.load_psk_file(os.path.expanduser(psk_file)),
     }
 
 
-def pair(args: argparse.Namespace) -> int:
+def pair(args: argparse.Namespace, guided: bool = False) -> int:
     """Pair with offkeyd and save the key and a starter config."""
     from core import config, pairing, paths  # pylint: disable=import-outside-toplevel
 
@@ -156,8 +162,46 @@ def pair(args: argparse.Namespace) -> int:
     else:
         print(f"{config_file} already exists and was not changed; "
               f"set host = \"{args.host}\" in it if needed.")
-    print("Start the sender with: offkey.py")
+    if not guided:
+        print("Start the sender with: offkey.py")
     return 0
+
+
+def first_run(args: argparse.Namespace) -> int:
+    """Ask for the Pi address and pair, when nothing is configured yet.
+
+    Returns 0 when setup is complete or not needed, otherwise an exit status.
+    """
+    from core import paths  # pylint: disable=import-outside-toplevel
+
+    needed = (not args.host and not args.config and sys.stdin.isatty()
+              and not os.path.exists(paths.default_config_file()))
+    if not needed:
+        return 0
+    print("Welcome to offkey. No settings were found, so let's pair with your Pi.")
+    print("1. On the Pi, install offkeyd (docs/usage.md) and run: "
+          "offkeyd.py --pair --psk-file <key file>")
+    args.host = input("2. Pi address (name or IP): ").strip()
+    if not args.host:
+        print("error: an address is required", file=sys.stderr)
+        return 2
+    return pair(args, guided=True)
+
+
+def make_snapshot(settings: dict, link, ctl):
+    """Return a function that reads the current screen state."""
+    from core import tui  # pylint: disable=import-outside-toplevel
+
+    def snapshot(logs):
+        return tui.Snapshot(
+            version=VERSION, host=settings["host"], port=settings["port"],
+            connected=link.is_connected(), state=ctl.state,
+            latch_name=tui.key_text(settings["latch_name"]),
+            toggle_text=tui.chord_text(settings["toggle_names"]),
+            panic_text=tui.chord_text(settings["panic_names"]),
+            stats=link.stats.summary(), logs=logs)
+
+    return snapshot
 
 
 def schedule_stats(link, interval: float, log: logging.Logger) -> None:
@@ -182,6 +226,9 @@ def main(argv=None) -> int:
             return init_key(args.init_key, args.dry_run)
         if args.pair:
             return pair(args)
+        status = first_run(args)
+        if status:
+            return status
         settings = load_settings(args)
     except ModuleNotFoundError as error:
         print(f"error: {error}. Install the repo: pip install -r requirements.txt "
@@ -191,8 +238,15 @@ def main(argv=None) -> int:
         print(f"error: {error}", file=sys.stderr)
         return 1
 
-    logging.basicConfig(level=args.log_level, stream=sys.stdout,
-                        format="%(asctime)s %(levelname)s %(message)s")
+    from core import log_format, tui  # pylint: disable=import-outside-toplevel
+
+    use_tui = not args.plain and sys.stdout.isatty() and sys.stdin.isatty()
+    buffer = tui.LogBuffer()
+    if use_tui:
+        logging.basicConfig(level=args.log_level, handlers=[buffer], force=True)
+        logging.captureWarnings(True)
+    else:
+        log_format.setup(args.log_level)
     log = logging.getLogger("offkey")
 
     ctl_holder = {}
@@ -222,12 +276,16 @@ def main(argv=None) -> int:
         log.info("ready: press the toggle chord to arm")
     else:
         log.warning("not connected yet; retrying in the background")
-    if args.stats_interval > 0:
+    if args.stats_interval > 0 and not use_tui:
         schedule_stats(link, args.stats_interval, log)
 
     try:
-        while not quit_event.is_set():
-            time.sleep(0.2)
+        if use_tui:
+            snapshot = make_snapshot(settings, link, ctl)
+            tui.run(lambda: snapshot(buffer.recent(200)), quit_event.is_set)
+        else:
+            while not quit_event.is_set():
+                time.sleep(0.2)
     finally:
         keys.stop()
         ctl.disarm("exiting")

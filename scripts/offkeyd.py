@@ -98,7 +98,7 @@ def main(argv=None) -> int:
     """Entry point."""
     args = build_parser().parse_args(argv)
     try:
-        from core import daemon, secure_channel  # pylint: disable=import-outside-toplevel
+        from core import daemon, log_format, secure_channel  # pylint: disable=import-outside-toplevel
         settings = load_settings(args)
     except ModuleNotFoundError as error:
         print(f"error: {error}. Install the repo: pip install -r requirements.txt "
@@ -111,8 +111,7 @@ def main(argv=None) -> int:
     if args.pair:
         return run_pairing(settings)
 
-    logging.basicConfig(level=args.log_level, stream=sys.stdout,
-                        format="%(levelname)s %(message)s")
+    log_format.setup(args.log_level)
     if not os.path.exists(settings["psk_file"]):
         logging.getLogger("offkeyd").warning(
             "not paired yet: run `offkeyd.py --pair --psk-file %s`", settings["psk_file"])

@@ -159,6 +159,13 @@ class Controller:
             self._sender.key(code, False)
         self._sender.release_all()
 
+    @property
+    def state(self) -> str:
+        """`disarmed`, `armed` or `paused`."""
+        if not self.armed:
+            return "disarmed"
+        return "paused" if self.paused else "armed"
+
     def is_forwarding(self, code: int) -> bool:
         """True while `code` is held and being sent to the Pi."""
         return self.armed and not self.paused and self._forwarded.is_held(code)

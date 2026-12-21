@@ -51,7 +51,7 @@ Expected output ends with:
 | Output | User-facing messages go to stdout. Fatal errors go to stderr with a non-zero exit status. |
 | Errors | Handle specific exceptions. No catch-all `except:`. |
 | Dependencies | Declared in `requirements.txt`. Never installed at runtime. |
-| Logging | Never log key codes. |
+| Logging | Never log key codes. Console output uses `core/log_format.py` (dev ADR 0020). |
 | Secrets | Key files match `*.psk` or `*.key` and are ignored by git. Never commit one. |
 
 ## 5. Documentation

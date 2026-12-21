@@ -1,6 +1,12 @@
 # OffKey
 
-Ever wanted to interact with your Raspberry Pi appliance (whether it's Batocera, Retropie or other) but didn't want to connect a keyboard? Ever imagined it would be really convenient to issue keystrokes from your Mac? Well, now you can.
+Ever wish you could interact with your Raspberry Pi without having to plug in a keyboard? Whether you're running Batocera, RetroPie, Kodi, or another Raspberry Pi-based appliance, sometimes you just need to send a few keystrokes to get things done.
+
+Imagine being able to use your Mac as a remote keyboard, sending keystrokes directly to your Raspberry Pi whenever you need them.
+
+Well, now you can!
+
+No need to hunt for a spare keyboard, connect additional peripherals, or get up from your desk. Just use your Mac to interact with your Raspberry Pi.
 
 **Introducing OffKey**
 
@@ -17,6 +23,7 @@ Forward a Mac keyboard to a headless Raspberry Pi over Wi-Fi. The Pi receives ea
 - Pair once with a 6-digit code; the link is encrypted and authenticated (ChaCha20-Poly1305).
 - Every held key is released within 3 seconds when the sender crashes, disconnects or goes silent.
 - Toggle chord (Control+Option+Command+K) arms and disarms forwarding; a panic chord releases everything.
+- Full-screen terminal interface: connection, state, latency and log.
 - A tap of Right Option (configurable) switches between sending to the Pi and typing on the Mac while armed.
 - Round-trip latency percentiles from the sender.
 

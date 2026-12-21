@@ -11,6 +11,9 @@ How the sender and the daemon work and what they put on the network and the disk
 | Capture (Windows) | `core/win_capture.py` | Low-level keyboard hook (`WH_KEYBOARD_LL`) through `ctypes`; hides forwarded events from Windows |
 | Capture selection | `core/capture.py` | Chooses the capture class for the operating system |
 | Paths | `core/paths.py` | Default configuration and key file locations |
+| Interface | `core/tui.py` | Full-screen terminal interface (`curses`); screen content is built by a tested function |
+| Log format | `core/log_format.py` | Console log format and colors (dev ADR 0020) |
+| Pairing | `core/pairing.py` | 6-digit code pairing (SPAKE2) |
 | Key map | `core/keymap.py` | macOS virtual keycode to Linux `KEY_*` code |
 | Controller | `core/controller.py` | Arm/disarm state, chord detection, which events are forwarded |
 | Client | `core/client.py` | Connection, reconnect, send queue, heartbeat, latency samples |
@@ -129,7 +132,7 @@ Windows keys map by hardware scan code (the physical key position); extended key
 
 | Program | Thread | Work |
 |---|---|---|
-| `offkey` | Main | Waits for a signal; runs the interface |
+| `offkey` | Main | Runs the terminal interface (or waits for a signal with `--plain`) |
 | `offkey` | Capture | macOS: event tap run loop (wakes every 0.2 s). Windows: keyboard hook message loop |
 | `offkey` | Connection | Connect, reconnect, receive `PONG`s |
 | `offkey` | Writer | Assign `seq`, encrypt, send |
