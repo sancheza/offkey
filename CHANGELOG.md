@@ -13,6 +13,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/2.0.0/). Versions follo
 
 ### Fixed
 
+- A target scan failed when looking up a target's name took longer than 4 seconds. The target is now listed without a name.
 - macOS: a modifier-change event with an unexpected keycode raised `KeyError` in the event tap and ended the capture thread, so the sender stopped seeing keys. Such events are now passed through, and any error in the event handler is logged and the key passed through.
 - Targets: a system update that replaced Python left `.venv` without its packages, and the service failed with a misleading `No module named 'core'`. `scripts/ensure_env.py` now checks the environment before every start (Batocera service script, systemd unit) and rebuilds it, waiting for the network when needed.
 - Windows: pairing wrote a key path that is invalid in TOML; the key file mode check rejected every key file; round-trip times were quantized to 15.6 ms.

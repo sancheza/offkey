@@ -51,6 +51,23 @@ def test_scan_finds_only_the_daemon(daemon):
     assert seen[-1] == (2, 2)
 
 
+def test_a_slow_name_lookup_leaves_the_name_empty(daemon, monkeypatch):
+    release = threading.Event()
+
+    def slow_lookup(host):
+        release.wait(30)
+        return host, [], [host]
+
+    monkeypatch.setattr(scan.socket, "gethostbyaddr", slow_lookup)
+    monkeypatch.setattr(scan, "NAME_TIMEOUT_S", 0.1)
+    try:
+        found = scan.scan(ipaddress.ip_network("127.0.0.0/30"), daemon.port,
+                          timeout=0.3)
+    finally:
+        release.set()
+    assert found == [scan.Found("127.0.0.1", "")]
+
+
 def test_scan_skips_the_given_address(daemon):
     found = scan.scan(ipaddress.ip_network("127.0.0.0/30"), daemon.port, timeout=0.3,
                       skip="127.0.0.1")

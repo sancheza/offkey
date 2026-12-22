@@ -9,6 +9,8 @@ import concurrent.futures
 import ipaddress
 import os
 import socket
+import threading
+import time
 from typing import Callable, List, NamedTuple, Optional
 
 from core import protocol, secure_channel
@@ -17,7 +19,7 @@ MAX_ADDRESSES = 1024  # a /22
 DEFAULT_PORT = 7878
 PROBE_TIMEOUT_S = 0.5
 WORKERS = 64
-NAME_TIMEOUT_S = 1.0
+NAME_TIMEOUT_S = 4.0  # for all names together
 
 
 class Found(NamedTuple):
@@ -88,6 +90,27 @@ def _name_of(host: str) -> str:
         return ""
 
 
+def _names_of(hosts: List[str], timeout: float) -> List[str]:
+    """Names of `hosts`, in order; empty for any not resolved within `timeout`.
+
+    A reverse DNS lookup cannot be interrupted, so each runs on a daemon thread
+    that is left behind when it is too slow.
+    """
+    names = {}
+
+    def look_up(host: str) -> None:
+        names[host] = _name_of(host)
+
+    threads = [threading.Thread(target=look_up, args=(h,), daemon=True)
+               for h in hosts]
+    for thread in threads:
+        thread.start()
+    deadline = time.monotonic() + timeout
+    for thread in threads:
+        thread.join(max(0.0, deadline - time.monotonic()))
+    return [names.get(h, "") for h in hosts]
+
+
 def scan(network: ipaddress.IPv4Network, port: int = DEFAULT_PORT,
          timeout: float = PROBE_TIMEOUT_S,
          progress: Optional[Callable[[int, int], None]] = None,
@@ -113,9 +136,8 @@ def scan(network: ipaddress.IPv4Network, port: int = DEFAULT_PORT,
             if progress:
                 progress(done, len(hosts))
     found.sort(key=ipaddress.ip_address)
-    with concurrent.futures.ThreadPoolExecutor(max_workers=8) as pool:
-        names = list(pool.map(_name_of, found, timeout=NAME_TIMEOUT_S * 4)) if found else []
-    return [Found(h, n) for h, n in zip(found, names)]
+    return [Found(h, n)
+            for h, n in zip(found, _names_of(found, NAME_TIMEOUT_S))]
 
 
 def key_works(host: str, port: int, psk: bytes, timeout: float = 3.0) -> bool:
