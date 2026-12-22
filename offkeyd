@@ -1,0 +1,29 @@
+#!/bin/bash
+#
+# offkeyd - Runs scripts/offkeyd.py with this folder's Python environment (.venv),
+# so you do not have to type the path to it.
+#
+# Usage:
+#   ./offkeyd [options]          (options: ./offkeyd --help)
+#   ln -s "$PWD/offkeyd" ~/.local/bin/offkeyd    # then run "offkeyd" from any folder
+#
+# Requirements: Bash 3.2. Create the environment first (docs/usage.md, Part 1 or
+# Step 3). -h/--help and -v/--version are answered by scripts/offkeyd.py.
+
+# Find this folder even when the launcher is run through a symbolic link.
+source_path="${BASH_SOURCE[0]}"
+while [ -h "${source_path}" ]; do
+    link_dir="$(cd -P "$(dirname "${source_path}")" && pwd)"
+    source_path="$(readlink "${source_path}")"
+    [[ "${source_path}" != /* ]] && source_path="${link_dir}/${source_path}"
+done
+repo="$(cd -P "$(dirname "${source_path}")" && pwd)"
+
+python="${repo}/.venv/bin/python"
+if [ ! -x "${python}" ]; then
+    echo "error: no Python environment at ${repo}/.venv" >&2
+    echo "Create it: cd ${repo} && python3 -m venv .venv && .venv/bin/pip install -r requirements.txt && .venv/bin/pip install -e ." >&2
+    exit 1
+fi
+
+exec "${python}" "${repo}/scripts/offkeyd.py" "$@"

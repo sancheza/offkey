@@ -6,6 +6,7 @@ How the sender and the daemon work and what they put on the network and the disk
 
 | Component | File | Role |
 |---|---|---|
+| Launchers | `offkey`, `offkeyd`, `offkey.cmd`, `offkeyd.cmd` | Run the script with the folder's `.venv`, through a symbolic link if needed, so no path has to be typed |
 | Sender CLI | `scripts/offkey.py` | Parses configuration, wires the pieces, runs the capture loop |
 | Capture (macOS) | `core/mac_capture.py` | `CGEventTap` on key down, key up and modifier changes; hides forwarded events from the Mac. Modifier-change events for keys that are not modifiers pass through, and an error in the handler is logged and the key passed through, so the capture thread never ends |
 | Capture (Windows) | `core/win_capture.py` | Low-level keyboard hook (`WH_KEYBOARD_LL`) through `ctypes`; hides forwarded events from Windows |

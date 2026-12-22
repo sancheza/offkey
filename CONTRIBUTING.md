@@ -23,6 +23,7 @@ N passed
 
 | Path | Contents |
 |:--- |:--- |
+| `offkey`, `offkeyd` (`.cmd` on Windows) | Launchers that run the scripts with the folder's `.venv` |
 | `scripts/` | Entry points: `offkey.py` (sender), `offkeyd.py` (target daemon), `ensure_env.py` (rebuilds the daemon's Python environment) |
 | `core/` | Shared library: protocol, secure channel, key map, controller, client, daemon, capture, virtual keyboard |
 | `tests/` | Unit and loopback tests |

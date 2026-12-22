@@ -17,7 +17,7 @@ Install, configure and operate `offkey` (Mac) and `offkeyd` (Raspberry Pi).
 The target runs `offkeyd` as a service. The sender pairs with it once using a 6-digit code; no key file is copied by hand.
 
 > [!NOTE]
-> **How to use this guide.** Do Part 1 on the target, then Part 2 on your computer. In Part 1, open the block for your target and follow it from top to bottom. In Part 2, steps are written for a 💻 Mac; a 🖥️ **Windows** block inside a step replaces that step's commands on Windows.
+> **How to use this guide.** Do Part 1 on the target, then Part 2 on your computer. Once installed, you never type the `.venv` path: `./offkey` and `./offkeyd` (`.\offkey.cmd` and `.\offkeyd.cmd` on Windows) run the right Python for you. In Part 1, open the block for your target and follow it from top to bottom. In Part 2, steps are written for a 💻 Mac; a 🖥️ **Windows** block inside a step replaces that step's commands on Windows.
 
 ### Part 1. Set up the target
 
@@ -39,7 +39,7 @@ cd /opt/offkey
 python3 -m venv .venv
 .venv/bin/pip install -r requirements.txt
 .venv/bin/pip install -e .
-.venv/bin/python scripts/offkeyd.py -v
+./offkeyd -v
 ```
 
 ```
@@ -89,7 +89,7 @@ curl -fsSL https://github.com/sancheza/offkey/archive/refs/heads/main.tar.gz | t
 python3 -m venv .venv
 .venv/bin/python -m pip install cryptography spake2
 .venv/bin/python -m pip install --no-deps -e .
-.venv/bin/python scripts/offkeyd.py -v
+./offkeyd -v
 ```
 
 ```
@@ -115,7 +115,7 @@ offkeyd is running
 
 After `batocera-services stop offkeyd` it prints `offkeyd is stopped`. The service script runs `scripts/ensure_env.py` on every start: when a Batocera update has replaced the system Python and `.venv` no longer works, it rebuilds `.venv` in the background (about 20 seconds with a network; verified 2026-12-21) and then starts `offkeyd`. The status reads `offkeyd is running` while the rebuild runs; the log shows its progress. The log is `/userdata/system/logs/offkeyd.log`; `batocera-services list user` lists the service names.
 
-To run in the foreground instead of as a service: `cd /userdata/system/offkey && .venv/bin/python scripts/offkeyd.py --psk-file /userdata/system/offkey-config/psk`. Expected output: `INFO:    listening on 0.0.0.0:7878`.
+To run in the foreground instead of as a service: `/userdata/system/offkey/offkeyd --psk-file /userdata/system/offkey-config/psk`. Expected output: `INFO:    listening on 0.0.0.0:7878`.
 
 </details>
 
@@ -137,7 +137,7 @@ cd offkey
 python3 -m venv .venv
 .venv/bin/pip install -r requirements.txt
 .venv/bin/pip install -e .
-.venv/bin/python scripts/offkey.py -v
+./offkey -v
 ```
 
 ```
@@ -155,7 +155,7 @@ offkey 0.1.0
 > python -m venv .venv
 > .venv\Scripts\python -m pip install -r requirements.txt
 > .venv\Scripts\python -m pip install -e .
-> .venv\Scripts\python scripts\offkey.py -v
+> .\offkey.cmd -v
 > ```
 >
 > With Git for Windows, replace the first five lines with `git clone https://github.com/sancheza/offkey.git` and `cd offkey` (Not verified).
@@ -168,8 +168,8 @@ Pairing agrees on the key from a 6-digit code. The target accepts 3 wrong codes 
 
 | Target | Command |
 |---|---|
-| Raspberry Pi OS | `sudo -u offkey /opt/offkey/.venv/bin/python /opt/offkey/scripts/offkeyd.py --pair --psk-file /etc/offkey/psk` |
-| 🎮 Batocera (verified 2026-12-21) | `cd /userdata/system/offkey && .venv/bin/python scripts/offkeyd.py --pair --psk-file /userdata/system/offkey-config/psk` |
+| Raspberry Pi OS | `sudo -u offkey /opt/offkey/offkeyd --pair --psk-file /etc/offkey/psk` |
+| 🎮 Batocera (verified 2026-12-21) | `/userdata/system/offkey/offkeyd --pair --psk-file /userdata/system/offkey-config/psk` |
 
 ```
 Pairing code: 123456
@@ -181,10 +181,10 @@ Enter it on the other computer within 120 seconds (port 7879).
 **On the sender** (Mac, `offkey/`):
 
 ```
-.venv/bin/python scripts/offkey.py --pair --host <target host>
+./offkey --pair --host <target host>
 ```
 
-Don't know the target's address? Run `.venv/bin/python scripts/offkey.py --scan` instead: it lists the targets running `offkeyd` on your network, you pick one, and it offers to pair (section 3, Finding a target).
+Don't know the target's address? Run `./offkey --scan` instead: it lists the targets running `offkeyd` on your network, you pick one, and it offers to pair (section 3, Finding a target).
 
 ```
 Enter the 6-digit code shown on the Pi: 123456
@@ -195,7 +195,7 @@ Start the sender with: offkey.py
 
 The target prints `paired with <sender address>; key written to <key file>`.
 
-> **🖥️ Windows** (verified 2026-12-21): `.venv\Scripts\python scripts\offkey.py --pair --host <target host>`. The key and settings are saved under `%APPDATA%\offkey`.
+> **🖥️ Windows** (verified 2026-12-21): `.\offkey.cmd --pair --host <target host>`. The key and settings are saved under `%APPDATA%\offkey`.
 
 > **Without pairing** (scripted setups): create a key with `offkey.py --init-key <path>`, copy it to the target (mode 600) as the file named by `psk_file`, and pass `--psk-file` to the sender.
 
@@ -210,7 +210,7 @@ Add the terminal (or app) that runs `offkey` to **System Settings > Privacy & Se
 **Starting Host & Directory:** Mac, `offkey/`.
 
 ```
-.venv/bin/python scripts/offkey.py
+./offkey
 ```
 
 The sender opens a full-screen interface:
@@ -231,7 +231,7 @@ Log
 
 The sender reads `~/.config/offkey/offkey.toml`, which pairing created. Use `--config <file>` for another file, or `--host <target host> --psk-file <file>` to run without one.
 
-> **🖥️ Windows** (connection verified 2026-12-21; the full-screen interface and the physical keyboard are Not verified): `.venv\Scripts\python scripts\offkey.py`.
+> **🖥️ Windows** (connection verified 2026-12-21; the full-screen interface and the physical keyboard are Not verified): `.\offkey.cmd`.
 
 #### Step 7. Verify
 
@@ -347,6 +347,8 @@ Chord names: `ctrl`, `shift`, `alt`, `meta` (either side), or a key from `core/k
 | `security` | `psk_file` | none (required) | Key file path |
 
 ## 5. Command line
+
+`./offkey` runs `scripts/offkey.py` and `./offkeyd` runs `scripts/offkeyd.py`, each with the `.venv` in its own folder; every option below goes after the launcher name. To run `offkey` from any folder, link it into a folder on your PATH: `ln -s "$PWD/offkey" ~/.local/bin/offkey` (Mac and Linux).
 
 | Program | Flag | Meaning |
 |---|---|---|

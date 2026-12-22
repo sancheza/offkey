@@ -34,8 +34,8 @@ Forward a Mac keyboard to a headless Raspberry Pi over Wi-Fi. The Pi receives ea
 ```
 git clone https://github.com/sancheza/offkey.git && cd offkey
 python3 -m venv .venv && .venv/bin/pip install -r requirements.txt && .venv/bin/pip install -e .
-.venv/bin/python scripts/offkey.py --pair --host <pi host>
-.venv/bin/python scripts/offkey.py
+./offkey --pair --host <pi host>
+./offkey
 ```
 
 Pi install and service setup, macOS permissions, configuration and first run: [docs/usage.md](docs/usage.md).

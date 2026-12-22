@@ -38,7 +38,7 @@ def pair(args: argparse.Namespace, guided: bool = False) -> int:
         print("error: --pair needs --host <target address>", file=sys.stderr)
         return 2
     psk_file = os.path.expanduser(args.psk_file or paths.default_psk_file())
-    print("On the target, run: offkeyd.py --pair --psk-file <key file>   "
+    print("On the target, run ./offkeyd --pair --psk-file <key file> in the offkey folder "
           "(it shows a 6-digit code)")
     code = input("Enter the 6-digit code shown on the target: ").strip()
     try:
