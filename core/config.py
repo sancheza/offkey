@@ -41,3 +41,32 @@ def write_sender_config(path: str, host: str, port: int, psk_file: str) -> bool:
     with open(path, "w", encoding="utf-8") as handle:
         handle.write(text)
     return True
+
+
+def set_target_host(path: str, host: str) -> None:
+    """Set `[target] host` in an existing sender config, keeping everything else.
+
+    Raises:
+        OSError: If the file cannot be read or written.
+    """
+    with open(path, "r", encoding="utf-8") as handle:
+        lines = handle.read().split("\n")
+    in_target = False
+    target_at = -1
+    replaced = False
+    for index, line in enumerate(lines):
+        stripped = line.strip()
+        if stripped.startswith("["):
+            in_target = stripped == "[target]"
+            if in_target:
+                target_at = index
+        elif in_target and stripped.startswith("host") and "=" in stripped:
+            lines[index] = f"host = {_quote(host)}"
+            replaced = True
+    if not replaced:
+        if target_at >= 0:
+            lines.insert(target_at + 1, f"host = {_quote(host)}")
+        else:
+            lines += ["", "[target]", f"host = {_quote(host)}", ""]
+    with open(path, "w", encoding="utf-8") as handle:
+        handle.write("\n".join(lines))

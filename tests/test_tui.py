@@ -116,3 +116,30 @@ def test_keystroke_latency_line():
     out = text(tui.build_lines(snap(key_stats=stats, key_last_ms=6.2), 40))
     assert "last 6.2 ms" in out and "p95 9.0 ms" in out and "last 40 keys" in out
     assert "send a key to measure" in text(tui.build_lines(snap(), 40))
+
+
+def test_scan_progress_screen():
+    out = text(tui.build_scan_lines("192.168.0.0/24", 120, 254))
+    assert "192.168.0.0/24" in out and "120 of 254 addresses" in out
+    assert "starting" in text(tui.build_scan_lines("x", 0, 0))
+
+
+def test_pick_list_marks_the_selected_row():
+    found = [("192.168.0.10", "pi.home"), ("192.168.0.20", "")]
+    lines = tui.build_picklist("192.168.0.0/24", found, 1)
+    out = text(lines)
+    assert "2 found on 192.168.0.0/24" in out
+    assert "  > 192.168.0.20" in out and "    192.168.0.10" in out
+    assert "Enter pick" in out
+    selected_row = [line for line in lines if line and line[0][0].startswith("  > ")][0]
+    assert selected_row[0][1] == "info" and "192.168.0.20" in selected_row[0][0]
+
+
+def test_empty_pick_list_explains_what_to_check():
+    out = text(tui.build_picklist("192.168.0.0/24", [], 0))
+    assert "No offkeyd targets found on 192.168.0.0/24" in out and "[scan] network" in out
+    assert "range too large" in text(tui.build_picklist("", [], 0, "range too large"))
+
+
+def test_interface_lists_the_scan_key():
+    assert "scan the network for targets" in text(tui.build_lines(snap(), 40))

@@ -60,3 +60,4 @@ Status: **Deferred** means the owner decided not to change it now; **Accepted** 
 | 3 | Frame timing is visible: every frame is the same size, but frames are sent when keys are pressed. | An observer can see when and how fast typing happens, not which keys. | Accepted |
 | 4 | Three wrong pairing codes close the pairing window. | A device on the network can block pairing; it cannot complete pairing without the code. | Accepted |
 | 5 | The Windows sender does not check key file permissions. | The key file relies on the permissions of the user profile folder. | Accepted |
+| 6 | `offkeyd` answers the first handshake message with its nonce before authenticating, which is how the scan recognizes it. | A device on the network can tell that a port is `offkeyd`; it learns nothing else, and the open port already shows a service. | Accepted |

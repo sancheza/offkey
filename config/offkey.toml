@@ -10,5 +10,8 @@ toggle = ["ctrl", "alt", "meta", "k"]
 panic = ["ctrl", "alt", "meta", "esc"]
 latch = "rightalt"
 
+[scan]
+# network = "192.168.0.0/24"   # range scanned for targets; default: this computer's /24
+
 [timing]
 heartbeat_s = 1.0

@@ -8,9 +8,10 @@ import collections
 import contextlib
 import curses
 import logging
+import threading
 import time
 from dataclasses import dataclass, field
-from typing import Callable, Deque, Dict, List, Optional, Tuple
+from typing import Any, Callable, Deque, Dict, List, Optional, Tuple
 
 from core import log_format
 
@@ -93,7 +94,9 @@ def build_lines(snap: Snapshot, height: int) -> List[Line]:
         lines.append([(f"  Tap {snap.latch_name:<30}", "plain"),
                       ("switch between the Pi and this computer while armed", "plain")])
     lines += [
-        [("  q or Control+C", "plain"), ("                     quit (works while disarmed or paused)", "plain")],
+        [("  s", "plain"), ("                                 scan the network for targets and pick one", "plain")],
+        [("  q or Control+C", "plain"), ("                     quit", "plain")],
+        [("  s and q reach this screen only while disarmed or paused", "dim")],
         [],
         [("Log", "bold")],
     ]
@@ -102,6 +105,90 @@ def build_lines(snap: Snapshot, height: int) -> List[Line]:
         style_name = level.lower() if level.lower() in ("info", "warning", "error", "debug") else "plain"
         lines.append([(f"{stamp} ", "dim"), (log_format.label(level), style_name), (text, "plain")])
     return lines
+
+
+def build_scan_lines(label: str, done: int, total: int) -> List[Line]:
+    """The screen shown while a scan runs."""
+    progress = f"{done} of {total} addresses" if total else "starting"
+    return [[("Scan for targets", "bold")], [],
+            [(f"Scanning {label} ... {progress}", "plain")], [],
+            [("Esc cancels", "dim")]]
+
+
+def build_picklist(label: str, found: List[Tuple[str, str]], selected: int,
+                   message: str = "") -> List[Line]:
+    """The pick list: one row per target, the selected row marked."""
+    lines: List[Line] = [[("Scan for targets", "bold")], []]
+    if message:
+        lines += [[(message, "error")], []]
+    if not found:
+        lines += [[(f"No offkeyd targets found on {label}.", "warning")],
+                  [("Check that the service is running and the port is open, or set "
+                    "`[scan] network` in offkey.toml.", "dim")]]
+    else:
+        lines.append([(f"{len(found)} found on {label}:", "plain")])
+        for index, (host, name) in enumerate(found):
+            marker = ">" if index == selected else " "
+            style = "info" if index == selected else "plain"
+            lines.append([(f"  {marker} {host:<16} {name}", style)])
+    lines += [[], [("Up/Down choose   Enter pick   r scan again   Esc cancel", "dim")]]
+    return lines
+
+
+def _scan_and_pick(screen, styles: Dict[str, int],
+                   scan_fn: Callable) -> Optional[str]:
+    """Run a scan with progress, then let the user pick. Returns the address,
+    or None when cancelled."""
+    while True:
+        state: Dict[str, Any] = {"done": 0, "total": 0, "error": ""}
+        results: list = []
+
+        def work() -> None:
+            try:
+                results.append(scan_fn(lambda d, t: state.update(done=d, total=t)))
+            except (ValueError, OSError) as error:
+                state["error"] = str(error)
+
+        worker = threading.Thread(target=work, daemon=True)
+        worker.start()
+        label = "the network"
+        while worker.is_alive():
+            _draw(screen, styles, build_scan_lines(label, int(state["done"]), int(state["total"])))
+            if screen.getch() in (27, ord("q")):
+                return None
+        if state["error"]:
+            _draw(screen, styles, build_picklist("", [], 0, str(state["error"])))
+            screen.timeout(-1)
+            screen.getch()
+            screen.timeout(200)
+            return None
+        label, found = results[0]
+        outcome = _pick(screen, styles, label, [(f.host, f.name) for f in found])
+        if outcome != "rescan":
+            return outcome
+
+
+def _pick(screen, styles: Dict[str, int], label: str,
+          found: List[Tuple[str, str]]) -> Optional[str]:
+    """The pick list. Returns an address, "rescan", or None to cancel."""
+    selected = 0
+    screen.timeout(-1)
+    try:
+        while True:
+            _draw(screen, styles, build_picklist(label, found, selected))
+            key = screen.getch()
+            if key in (curses.KEY_UP, ord("k")) and found:
+                selected = (selected - 1) % len(found)
+            elif key in (curses.KEY_DOWN, ord("j")) and found:
+                selected = (selected + 1) % len(found)
+            elif key in (10, 13, curses.KEY_ENTER) and found:
+                return found[selected][0]
+            elif key in (ord("r"), ord("R")):
+                return "rescan"
+            elif key in (27, ord("q")):
+                return None
+    finally:
+        screen.timeout(200)
 
 
 def _init_styles() -> Dict[str, int]:
@@ -141,8 +228,15 @@ def _draw(screen, styles: Dict[str, int], lines: List[Line]) -> None:
     screen.refresh()
 
 
-def run(snapshot: Callable[[], Snapshot], should_quit: Callable[[], bool]) -> None:
-    """Draw the screen until the user quits (`q` or Control+C) or `should_quit()`."""
+def run(snapshot: Callable[[], Snapshot], should_quit: Callable[[], bool],
+        scan_fn: Optional[Callable] = None) -> Optional[str]:
+    """Draw the screen until the user quits (`q` or Control+C) or `should_quit()`.
+
+    `scan_fn(progress)` returns (range label, found targets); the `s` key runs
+    it and shows a pick list. Returns the address picked, or None.
+    """
+    picked: List[Optional[str]] = [None]
+
     def loop(screen) -> None:
         curses.curs_set(0)
         screen.timeout(200)
@@ -153,9 +247,15 @@ def run(snapshot: Callable[[], Snapshot], should_quit: Callable[[], bool]) -> No
             key = screen.getch()
             if key in (ord("q"), ord("Q"), 3):
                 return
+            if key in (ord("s"), ord("S")) and scan_fn is not None:
+                choice = _scan_and_pick(screen, styles, scan_fn)
+                if choice:
+                    picked[0] = choice
+                    return
 
     with contextlib.suppress(KeyboardInterrupt):
         curses.wrapper(loop)
+    return picked[0]
 
 
 def chord_text(names: List[str]) -> str:

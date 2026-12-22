@@ -44,6 +44,9 @@ Each requirement has an ID. **Status** is `Verified` (tested), `Partly verified`
 | S6 | Pairing derives the key from a 6-digit code with SPAKE2; an eavesdropper cannot test guesses offline | `tests/test_pairing.py` | Verified (loopback) |
 | S7 | The Pi allows 3 wrong codes and closes the pairing window after 2 minutes | `tests/test_pairing.py` | Verified (loopback) |
 | S8 | A new key takes effect without restarting `offkeyd` | `tests/test_daemon.py` | Verified |
+| D1 | The sender finds targets running `offkeyd` on its network (this computer's /24 by default, `[scan] network` or `--scan-network` to change it, at most a /22) without needing the key | `tests/test_scan.py`; a /24 scanned on a real network in 2.0 s and a test target found with its host name (2026-12-22) | Verified (loopback and one real network); Not verified against a real target (the Batocera test machine was offline) |
+| D2 | The pick list is offered by `--scan`, the `s` key in the interface, and the first-run guide | `tests/test_sender_setup.py`, `tests/test_tui.py`; the `s` flow driven in a pseudo-terminal (scan, pick, save, reconnect) | Verified |
+| D3 | Picking a target saves it after asking, and offers to pair when the key does not work with it | `tests/test_sender_setup.py` | Verified (loopback) |
 | S9 | Recorded sessions stay unreadable if the key file leaks later (forward secrecy) | Decrypt a recorded session with the key file | Deferred ([ADR 0007](adr/0007-security-review-decisions.md)) |
 | S10 | The Pi limits connections that have not authenticated | Open many idle connections; count threads | Deferred ([ADR 0007](adr/0007-security-review-decisions.md)) |
 | S4 | Key files with group or other permissions are refused | `scripts/offkey.py`, `scripts/offkeyd.py` | Not verified |

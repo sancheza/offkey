@@ -96,7 +96,8 @@ class Daemon:
             sock.close()
             return
         except (secure_channel.ChannelClosed, socket.timeout) as error:
-            LOG.warning("handshake failed from %s: %s", addr[0], error)
+            # A network scan, or a client that hung up, ends here.
+            LOG.info("handshake not completed from %s: %s", addr[0], error)
             sock.close()
             return
 

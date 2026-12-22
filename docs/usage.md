@@ -184,6 +184,8 @@ Enter it on the other computer within 120 seconds (port 7879).
 .venv/bin/python scripts/offkey.py --pair --host <target host>
 ```
 
+Don't know the target's address? Run `.venv/bin/python scripts/offkey.py --scan` instead: it lists the targets running `offkeyd` on your network, you pick one, and it offers to pair (section 3, Finding a target).
+
 ```
 Enter the 6-digit code shown on the Pi: 123456
 Paired. Key saved to /Users/<you>/.config/offkey/psk
@@ -225,7 +227,7 @@ Log
 12:00:00 INFO:    ready: press the toggle chord to arm
 ```
 
-(Format; abbreviated.) If no settings exist, `offkey.py` asks for the target address and the pairing code first, so Step 4 can also happen here.
+(Format; abbreviated.) If no settings exist, `offkey.py` offers to scan the network for targets (or you type an address) and asks for the pairing code, so Step 4 can also happen here.
 
 The sender reads `~/.config/offkey/offkey.toml`, which pairing created. Use `--config <file>` for another file, or `--host <target host> --psk-file <file>` to run without one.
 
@@ -250,6 +252,7 @@ The interface shows the target address and connection, the state (DISARMED, ARME
 |---|---|
 | Control+Option+Command+K | Arm or disarm forwarding |
 | Control+Option+Command+Esc | Disarm and release every key on the Pi |
+| `s` (while disarmed or paused) | Scan the network for targets and pick one |
 | Tap Right Option (while armed) | Switch between Armed (keys go to the Pi) and Paused (keys stay on the Mac) |
 
 On Windows, "Command" is the Windows key and "Option" is Alt, so the default toggle chord is Control+Alt+Windows+K. Windows reserves Ctrl+Alt+Del and Windows+L; they cannot be forwarded.
@@ -266,7 +269,21 @@ A tap is a press and release with no other key between. Right Option held with a
 
 Quit with `q` or Control+C (disarmed or paused); `offkey` disarms and releases the Pi's keys. Plain log lines are printed instead of the interface with `--plain`, or automatically when the output is not a terminal (for example when started from a script).
 
-### 3.1 Measuring latency
+### 3.1 Finding a target
+
+`offkey.py --scan`, the `s` key in the full-screen interface, and the first-run guide all scan the network the same way: the sender tries the key port (7878, or `target.port`) on every address in the range and lists the ones that answer as `offkeyd`. A scan of a /24 takes about 2 seconds.
+
+| Where | What happens |
+|---|---|
+| `offkey.py --scan` | Prints the targets as a numbered list; choose one, or `0` to type an address. Without a terminal it prints the list and exits. |
+| `s` in the interface | A progress screen, then a pick list: Up/Down, Enter to pick, `r` to scan again, Esc to cancel. Works while disarmed or paused. |
+| First run | Asks whether to scan, then shows the list. |
+
+After you pick a target the sender checks whether this computer's key works with it. If it does, it asks before saving the target in `offkey.toml`. If it does not, it offers to pair first. Pairing replaces the key saved on this computer, so a device paired earlier stops working: only one target and one key are saved.
+
+The range is this computer's /24 unless `[scan] network` in `offkey.toml` or `--scan-network` names another (section 4). Ranges larger than a /22 (1,024 addresses) are refused. Scan only networks you own: the sender opens a connection to every address in the range.
+
+### 3.2 Measuring latency
 
 The interface shows two round trips: the heartbeat (a frame sent every second) and the keystroke (each real key press, measured until the target has written it to the virtual keyboard: the last key, and the 50th, 95th and 99th percentile over the last 200 keys). The keystroke line reads "send a key to measure" until a key is sent, and stays that way when the target runs an older version. With `--plain`, `offkey` logs the same figures every `--stats-interval` seconds and on exit:
 
@@ -291,6 +308,8 @@ Command-line flags override the file.
 | `keys` | `panic` | `["ctrl","alt","meta","esc"]` | Disarm-and-release chord |
 | `keys` | `latch` | `"rightalt"` | Key whose tap switches between Armed and Paused; `"none"` turns the feature off |
 | `timing` | `heartbeat_s` | `1.0` | Seconds between heartbeats |
+
+| `scan` | `network` | this computer's /24 | Range to scan, for example `"192.168.0.0/24"`; at most a /22 |
 
 **Ports.** Both ports are configurable. The sender and the Pi must use the same key port.
 
@@ -335,6 +354,7 @@ Chord names: `ctrl`, `shift`, `alt`, `meta` (either side), or a key from `core/k
 | both | `--config`, `--port`, `--psk-file`, `--log-level` | Configuration overrides and log level |
 | `offkey` | `--host` | Pi address |
 | `offkey` | `--pair`, `--pair-port` | Pair with the Pi using the 6-digit code; pairing port |
+| `offkey` | `--scan`, `--scan-network CIDR` | Scan for targets and pick one; range to scan |
 | `ensure_env.py` | `--repo`, `--check`, `--wait` | Folder to repair; check only; seconds to retry while the network is down |
 | `offkey` | `--plain` | Print log lines instead of the full-screen interface |
 | `offkey` | `--init-key PATH`, `--dry-run` | Create a key file; preview |
@@ -350,6 +370,7 @@ Chord names: `ctrl`, `shift`, `alt`, `meta` (either side), or a key from `core/k
 | `Windows refused the keyboard hook` | The hook could not be installed | Start `offkey` from a normal desktop terminal, not a service or SSH session |
 | `cannot open /dev/uinput` | Module not loaded or no device access | Part 1, Raspberry Pi OS, Step 2, tasks 2–3; run as user `offkey` |
 | `offkeyd is stopped` after an update, and the log ends with `error: could not install the packages` | The system Python changed and the rebuild could not reach the package index | Restore the network, then run `python3 scripts/ensure_env.py --repo <install folder>` (Batocera: `/userdata/system/offkey`; Raspberry Pi OS: `/opt/offkey`) and restart the service |
+| `No offkeyd targets found` | The service is not running, the key port is blocked, the target is in another range, or it uses a different port | Check `systemctl is-active offkeyd` (Batocera: `offkeyd status`); set `[scan] network` or `target.port` |
 | `systemctl: command not found` | The target is not Raspberry Pi OS (for example Batocera) | Use the 🎮 Batocera block in Part 1 |
 | `connect ... failed` repeating | Pi unreachable, wrong port, or different key | `systemctl status offkeyd`; compare the key files |
 | `... is readable by others` | Key file permissions | `chmod 600 <file>` |

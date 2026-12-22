@@ -16,6 +16,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/2.0.0/). Versions follo
 
 ### Added
 
+- Target scan: `offkey.py --scan`, the `s` key in the interface and the first-run guide probe the network (this computer's /24 by default; `[scan] network` or `--scan-network` to change it) and offer a pick list; picking a target saves it and pairs when needed.
 - Keystroke latency: the target acknowledges each key it writes (only to senders that ask), and the interface shows the last key and p50, p95, p99 over the last 200 keys.
 - Attack tests for the encrypted channel (`tests/test_security.py`); threat model and known limitations in `SECURITY.md`.
 - Full-screen terminal interface for the sender (`--plain` for log lines), first-run guide that asks for the Pi address and pairs, console log format following dev ADR 0020.

@@ -7,6 +7,7 @@ ctrl+alt+meta+k, i.e. Control+Option+Command+K); the panic chord (default
 ctrl+alt+meta+esc) disarms and releases every key on the Pi.
 
 Usage:
+    offkey.py --scan
     offkey.py --pair --host pi.local
     offkey.py
     offkey.py --init-key ~/.config/offkey/psk
@@ -43,6 +44,11 @@ def build_parser() -> argparse.ArgumentParser:
                         help="pair with offkeyd using the 6-digit code it shows, then exit")
     parser.add_argument("--pair-port", type=int, default=7879,
                         help="offkeyd pairing port (default 7879)")
+    parser.add_argument("--scan", action="store_true",
+                        help="scan the network for offkeyd targets, pick one, then exit")
+    parser.add_argument("--scan-network", metavar="CIDR",
+                        help="range to scan, for example 192.168.0.0/24 "
+                             "(default: [scan] network in the config, else this computer's /24)")
     parser.add_argument("--init-key", metavar="PATH",
                         help="write a new random pre-shared key to PATH and exit")
     parser.add_argument("--dry-run", action="store_true",
@@ -122,7 +128,7 @@ def load_settings(args: argparse.Namespace) -> dict:
     psk_file = (args.psk_file or config.get(cfg, "security", "psk_file", None)
                 or paths.default_psk_file())
     if not host:
-        raise ValueError("no Pi address: pair first with `offkey.py --pair --host <address>`, "
+        raise ValueError("no target address: run `offkey.py --scan` or `offkey.py --pair --host <address>`, "
                          "or pass --host")
     return {
         "host": host,
@@ -136,56 +142,6 @@ def load_settings(args: argparse.Namespace) -> dict:
         "heartbeat": float(config.get(cfg, "timing", "heartbeat_s", 1.0)),
         "psk": secure_channel.load_psk_file(os.path.expanduser(psk_file)),
     }
-
-
-def pair(args: argparse.Namespace, guided: bool = False) -> int:
-    """Pair with offkeyd and save the key and a starter config."""
-    from core import config, pairing, paths  # pylint: disable=import-outside-toplevel
-
-    if not args.host:
-        print("error: --pair needs --host <Pi address>", file=sys.stderr)
-        return 2
-    psk_file = os.path.expanduser(args.psk_file or paths.default_psk_file())
-    print("On the Pi, run: offkeyd.py --pair --psk-file <key file>   (it shows a 6-digit code)")
-    code = input("Enter the 6-digit code shown on the Pi: ").strip()
-    try:
-        psk = pairing.pair_with(args.host, args.pair_port, code)
-        pairing.write_psk_file(psk_file, psk)
-    except (pairing.PairingError, OSError) as error:
-        print(f"error: {error}", file=sys.stderr)
-        return 1
-    print(f"Paired. Key saved to {psk_file}")
-    config_file = args.config or paths.default_config_file()
-    if config.write_sender_config(config_file, args.host, args.port or DEFAULT_PORT,
-                                  psk_file):
-        print(f"Settings saved to {config_file}")
-    else:
-        print(f"{config_file} already exists and was not changed; "
-              f"set host = \"{args.host}\" in it if needed.")
-    if not guided:
-        print("Start the sender with: offkey.py")
-    return 0
-
-
-def first_run(args: argparse.Namespace) -> int:
-    """Ask for the Pi address and pair, when nothing is configured yet.
-
-    Returns 0 when setup is complete or not needed, otherwise an exit status.
-    """
-    from core import paths  # pylint: disable=import-outside-toplevel
-
-    needed = (not args.host and not args.config and sys.stdin.isatty()
-              and not os.path.exists(paths.default_config_file()))
-    if not needed:
-        return 0
-    print("Welcome to offkey. No settings were found, so let's pair with your Pi.")
-    print("1. On the Pi, install offkeyd (docs/usage.md) and run: "
-          "offkeyd.py --pair --psk-file <key file>")
-    args.host = input("2. Pi address (name or IP): ").strip()
-    if not args.host:
-        print("error: an address is required", file=sys.stderr)
-        return 2
-    return pair(args, guided=True)
 
 
 def make_snapshot(settings: dict, link, ctl):
@@ -222,29 +178,13 @@ def schedule_stats(link, interval: float, log: logging.Logger) -> None:
     timer.start()
 
 
-def main(argv=None) -> int:
-    """Entry point."""
-    args = build_parser().parse_args(argv)
-    try:
-        from core import capture, client, controller  # pylint: disable=import-outside-toplevel
-        if args.init_key:
-            return init_key(args.init_key, args.dry_run)
-        if args.pair:
-            return pair(args)
-        status = first_run(args)
-        if status:
-            return status
-        settings = load_settings(args)
-    except ModuleNotFoundError as error:
-        print(f"error: {error}. Install the repo: pip install -r requirements.txt "
-              "&& pip install -e . If this worked before, the system Python may have "
-              "changed: delete .venv and run the install steps again.", file=sys.stderr)
-        return 1
-    except (OSError, ValueError) as error:
-        print(f"error: {error}", file=sys.stderr)
-        return 1
+def run_sender(args: argparse.Namespace, settings: dict):
+    """Connect and run until the user quits or picks another target.
 
-    from core import log_format, tui  # pylint: disable=import-outside-toplevel
+    Returns:
+        (exit status, address of a target picked in the interface or None).
+    """
+    from core import capture, client, controller, log_format, scan, sender_setup, tui  # pylint: disable=import-outside-toplevel
 
     use_tui = not args.plain and sys.stdout.isatty() and sys.stdin.isatty()
     buffer = tui.LogBuffer()
@@ -267,7 +207,7 @@ def main(argv=None) -> int:
         keys.start()
     except capture.CaptureError as error:
         print(f"error: {error}", file=sys.stderr)
-        return 1
+        return 1, None
 
     quit_event = threading.Event()
 
@@ -277,6 +217,12 @@ def main(argv=None) -> int:
     signal.signal(signal.SIGINT, stop)
     signal.signal(signal.SIGTERM, stop)
 
+    def scan_targets(progress):
+        network = sender_setup.scan_range(args)
+        found = scan.scan(network, settings["port"], progress=progress,
+                          skip=scan.local_address())
+        return str(network), found
+
     link.start()
     if link.wait_connected(5):
         log.info("ready: press the toggle chord to arm")
@@ -285,10 +231,12 @@ def main(argv=None) -> int:
     if args.stats_interval > 0 and not use_tui:
         schedule_stats(link, args.stats_interval, log)
 
+    picked = None
     try:
         if use_tui:
             snapshot = make_snapshot(settings, link, ctl)
-            tui.run(lambda: snapshot(buffer.recent(200)), quit_event.is_set)
+            picked = tui.run(lambda: snapshot(buffer.recent(200)), quit_event.is_set,
+                             scan_targets)
         else:
             while not quit_event.is_set():
                 time.sleep(0.2)
@@ -299,7 +247,42 @@ def main(argv=None) -> int:
         summary = link.stats.summary()
         if summary:
             log.info("rtt ms: %s", summary)
-    return 0
+    return 0, picked
+
+
+def main(argv=None) -> int:
+    """Entry point."""
+    args = build_parser().parse_args(argv)
+    try:
+        from core import sender_setup  # pylint: disable=import-outside-toplevel
+        if args.init_key:
+            return init_key(args.init_key, args.dry_run)
+        if args.pair:
+            return sender_setup.pair(args)
+        if args.scan:
+            return sender_setup.scan_command(args)
+        status = sender_setup.first_run(args)
+        if status:
+            return status
+        while True:
+            settings = load_settings(args)
+            status, picked = run_sender(args, settings)
+            if picked is None:
+                return status
+            # A target was picked in the interface: save it (pairing if needed),
+            # then reconnect to it.
+            status = sender_setup.adopt_target(args, picked)
+            if status:
+                return status
+            args.host = picked
+    except ModuleNotFoundError as error:
+        print(f"error: {error}. Install the repo: pip install -r requirements.txt "
+              "&& pip install -e . If this worked before, the system Python may have "
+              "changed: delete .venv and run the install steps again.", file=sys.stderr)
+        return 1
+    except (OSError, ValueError) as error:
+        print(f"error: {error}", file=sys.stderr)
+        return 1
 
 
 if __name__ == "__main__":
