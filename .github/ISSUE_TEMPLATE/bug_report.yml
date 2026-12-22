@@ -12,7 +12,7 @@ body:
     attributes:
       label: Which program shows the problem?
       options:
-        - offkey (Mac sender)
+        - offkey (Mac or Windows sender)
         - offkeyd (Raspberry Pi daemon)
         - Both or not sure
     validations:
@@ -22,7 +22,7 @@ body:
     id: versions
     attributes:
       label: Versions
-      description: Output of `offkey.py -v` and `offkeyd.py -v`, the macOS version, and the Raspberry Pi model and OS release.
+      description: Output of `offkey.py -v` and `offkeyd.py -v`, the macOS or Windows version, and the Raspberry Pi model and OS release.
     validations:
       required: true
 

@@ -2,20 +2,20 @@
 
 Ever wanted to interact with your Raspberry Pi appliance without connecting a physical keyboard? Whether you're running Batocera, RetroPie, or another Raspberry Pi-based system, sometimes you just need to send a few keystrokes.
 
-Now you can send keyboard input directly from your Mac to your Raspberry Pi over your local network.
+Now you can send keyboard input directly from your Mac or Windows PC to your Raspberry Pi over your local network.
 
-Simply run the lightweight service on your Pi, connect from your Mac, and start typing.
+Simply run the lightweight service on your Pi, connect from your computer, and start typing.
 
 No Bluetooth. No additional hardware. No physical keyboard. Just a simple way to interact with your Raspberry Pi remotely.
 
 
 **Introducing OffKey**
 
-Forward a Mac keyboard to a headless Raspberry Pi over Wi-Fi. The Pi receives each key through `/dev/uinput` as a physical USB keyboard: consoles, login prompts and evdev programs work with no desktop.
+Forward a Mac or Windows keyboard to a headless Raspberry Pi over Wi-Fi. The Pi receives each key through `/dev/uinput` as a physical USB keyboard: consoles, login prompts and evdev programs work with no desktop.
 
 | Part | Runs on | Entry point |
 |---|---|---|
-| `offkey` | macOS (Apple Silicon) or Windows | `scripts/offkey.py` |
+| `offkey` | macOS (Apple Silicon), or Windows with limited support ([status](docs/requirements.md#4-platform)) | `scripts/offkey.py` |
 | `offkeyd` | Raspberry Pi | `scripts/offkeyd.py` |
 
 ## 1. Features
@@ -26,7 +26,7 @@ Forward a Mac keyboard to a headless Raspberry Pi over Wi-Fi. The Pi receives ea
 - Toggle chord (Control+Option+Command+K) arms and disarms forwarding; a panic chord releases everything.
 - Find targets: scan the network (this computer's /24, or a range you set) and pick one from a list.
 - Full-screen terminal interface: connection, state, latency and log.
-- A tap of Right Option (configurable) switches between sending to the Pi and typing on the Mac while armed.
+- A tap of Right Option (configurable) switches between sending to the Pi and typing on your computer while armed. Key names are macOS names; on Windows, Option is Alt and Command is the Windows key.
 - Keystroke latency in the interface: the round trip of each key press (last key, p50, p95, p99), next to the heartbeat round trip.
 
 ## 2. Quick start
@@ -38,7 +38,7 @@ python3 -m venv .venv && .venv/bin/pip install -r requirements.txt && .venv/bin/
 ./offkey
 ```
 
-Pi install and service setup, macOS permissions, configuration and first run: [docs/usage.md](docs/usage.md).
+These are the macOS commands. Windows commands, Pi install and service setup, macOS permissions, configuration and first run: [docs/usage.md](docs/usage.md).
 
 ## 3. Documentation
 
@@ -64,7 +64,15 @@ Pi install and service setup, macOS permissions, configuration and first run: [d
 .venv/bin/python -m pytest
 ```
 
-CI (`.github/workflows/tests.yml`) runs the same command on Python 3.11 for every push to `main` and every pull request that changes more than documentation. A green run means the unit and loopback tests pass. It does not exercise macOS key capture or `/dev/uinput`; see [docs/requirements.md](docs/requirements.md).
+CI (`.github/workflows/tests.yml`) runs the same command on Python 3.11 for every push to `main` and every pull request that changes more than documentation.
+
+| Job | A green run means |
+|---|---|
+| `run-tests` on Linux | Unit and loopback tests pass, including the Windows capture logic |
+| `run-tests` on macOS | The same, plus the macOS capture logic |
+| `run-tests` on Windows | The same, plus the Windows keyboard hook installs and is removed |
+
+No job types on a physical keyboard or writes to a real `/dev/uinput`; see [docs/requirements.md](docs/requirements.md).
 
 [![tests](https://github.com/sancheza/offkey/actions/workflows/tests.yml/badge.svg)](https://github.com/sancheza/offkey/actions/workflows/tests.yml)
 

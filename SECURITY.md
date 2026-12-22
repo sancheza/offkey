@@ -23,8 +23,8 @@ Include:
 
 | In scope | Out of scope |
 |:--- |:--- |
-| Handshake, encryption and framing (`core/secure_channel.py`), pairing (`core/pairing.py`) | Vulnerabilities in macOS, Linux or Python |
-| Key handling in `offkeyd` (`core/daemon.py`, `core/uinput_sink.py`) | Attacks that require an already-compromised Mac or Pi account |
+| Handshake, encryption and framing (`core/secure_channel.py`), pairing (`core/pairing.py`) | Vulnerabilities in macOS, Windows, Linux or Python |
+| Key handling in `offkeyd` (`core/daemon.py`, `core/uinput_sink.py`) | Attacks that require an already-compromised sender or Pi account |
 | Pre-shared key file handling | A pre-shared key that its owner shared or leaked |
 
 ## 4. Security Model

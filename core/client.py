@@ -1,4 +1,4 @@
-"""Connection manager for the macOS sender."""
+"""Connection manager for the sender."""
 
 import logging
 import queue

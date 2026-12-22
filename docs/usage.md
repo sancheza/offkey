@@ -1,6 +1,6 @@
 # offkey usage
 
-Install, configure and operate `offkey` (Mac) and `offkeyd` (Raspberry Pi).
+Install, configure and operate `offkey` (Mac or Windows) and `offkeyd` (Raspberry Pi).
 
 ## 1. Prerequisites
 
@@ -129,7 +129,7 @@ To run in the foreground instead of as a service: `/userdata/system/offkey/offke
 
 #### Step 3. Install on the sender
 
-**Starting Host & Directory:** Mac, the folder that will hold the repo.
+**Starting Host & Directory:** Sender, the folder that will hold the repo.
 
 ```
 git clone https://github.com/sancheza/offkey.git
@@ -178,7 +178,7 @@ Enter it on the other computer within 120 seconds (port 7879).
 
 (Format; the code differs each time.) The running service picks up the new key without a restart.
 
-**On the sender** (Mac, `offkey/`):
+**On the sender** (`offkey/`):
 
 ```
 ./offkey --pair --host <target host>
@@ -207,7 +207,7 @@ Add the terminal (or app) that runs `offkey` to **System Settings > Privacy & Se
 
 #### Step 6. Run the sender
 
-**Starting Host & Directory:** Mac, `offkey/`.
+**Starting Host & Directory:** Sender, `offkey/`.
 
 ```
 ./offkey
@@ -253,17 +253,17 @@ The interface shows the target address and connection, the state (DISARMED, ARME
 | Control+Option+Command+K | Arm or disarm forwarding |
 | Control+Option+Command+Esc | Disarm and release every key on the Pi |
 | `s` (while disarmed or paused) | Scan the network for targets and pick one |
-| Tap Right Option (while armed) | Switch between Armed (keys go to the Pi) and Paused (keys stay on the Mac) |
+| Tap Right Option (while armed) | Switch between Armed (keys go to the Pi) and Paused (keys stay on your computer) |
 
-On Windows, "Command" is the Windows key and "Option" is Alt, so the default toggle chord is Control+Alt+Windows+K. Windows reserves Ctrl+Alt+Del and Windows+L; they cannot be forwarded.
+Key names here are macOS names. On Windows, Command is the Windows key and Option is Alt, so the default toggle chord is Control+Alt+Windows+K, and the interface shows the Windows names. Windows reserves Ctrl+Alt+Del and Windows+L; they cannot be forwarded.
 
 A tap is a press and release with no other key between. Right Option held with another key is an ordinary modifier. The latch key is set in `offkey.toml` (section 4).
 
 | Status line | Meaning |
 |---|---|
-| `ARMED: keyboard forwarded to the Pi` | Keys go to the Pi and are hidden from the Mac |
-| `PAUSED: keyboard is local; tap the latch key to send to the Pi` | Armed, with keys on the Mac until the next tap |
-| `DISARMED: keyboard is local` | Keys stay on the Mac |
+| `ARMED: keyboard forwarded to the Pi` | Keys go to the Pi and are hidden from your computer |
+| `PAUSED: keyboard is local; tap the latch key to send to the Pi` | Armed, with keys on your computer until the next tap |
+| `DISARMED: keyboard is local` | Keys stay on your computer |
 | `DISARMED: connection lost` | The link dropped; `offkey` reconnects and stays disarmed |
 | `not connected; cannot arm` | No session to the Pi |
 
@@ -297,7 +297,7 @@ INFO:    rtt ms: {'count': 60, 'p50_ms': 3.1, 'p95_ms': 8.4, 'p99_ms': 14.0, 'ma
 
 Command-line flags override the file.
 
-**`offkey.toml` (Mac)**
+**`offkey.toml` (sender)**
 
 | Section | Key | Default | Meaning |
 |---|---|---|---|
@@ -348,7 +348,7 @@ Chord names: `ctrl`, `shift`, `alt`, `meta` (either side), or a key from `core/k
 
 ## 5. Command line
 
-`./offkey` runs `scripts/offkey.py` and `./offkeyd` runs `scripts/offkeyd.py`, each with the `.venv` in its own folder; every option below goes after the launcher name. To run `offkey` from any folder, link it into a folder on your PATH: `ln -s "$PWD/offkey" ~/.local/bin/offkey` (Mac and Linux).
+`./offkey` runs `scripts/offkey.py` and `./offkeyd` runs `scripts/offkeyd.py`, each with the `.venv` in its own folder; every option below goes after the launcher name. To run `offkey` from any folder, link it into a folder on your PATH: `ln -s "$PWD/offkey" ~/.local/bin/offkey` (macOS and Linux).
 
 | Program | Flag | Meaning |
 |---|---|---|

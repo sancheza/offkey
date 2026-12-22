@@ -1,6 +1,6 @@
 # offkey overview
 
-offkey sends the keyboard of a Mac to a headless Raspberry Pi over Wi-Fi. The Pi receives each key as if it came from a physical USB keyboard, so consoles, login prompts and evdev programs work without a desktop environment.
+offkey sends the keyboard of a Mac or Windows PC to a headless Raspberry Pi over Wi-Fi. The Pi receives each key as if it came from a physical USB keyboard, so consoles, login prompts and evdev programs work without a desktop environment.
 
 ## 1. Parts
 
@@ -15,9 +15,9 @@ Design details: [architecture.md](architecture.md). Requirements and their statu
 
 | # | Scenario | What offkey provides |
 |---|---|---|
-| 1 | Operate the Pi's local console from the Mac | Login, VT switching and console applications receive real key press and release events |
+| 1 | Operate the Pi's local console from your computer | Login, VT switching and console applications receive real key press and release events |
 | 2 | Chords and held modifiers | Modifiers stay held across multi-key actions; no escape-sequence translation |
-| 3 | Keep the Mac usable | A hotkey arms and disarms forwarding; unarmed, every key stays on the Mac |
+| 3 | Keep your computer usable | A hotkey arms and disarms forwarding; unarmed, every key stays on your computer |
 | 4 | Network drop or sender crash | The Pi releases every held key within 3 seconds |
 | 5 | Shared or multi-VLAN Wi-Fi | Every frame is encrypted and authenticated with a pre-shared key, set up by pairing with a 6-digit code |
 
@@ -35,7 +35,7 @@ Design details: [architecture.md](architecture.md). Requirements and their statu
 | `rpi-hub` | Forwards a Pi-attached keyboard to a Mac over Bluetooth HID | Opposite direction |
 | Raw `uinput` or `libevdev` | Create a virtual keyboard on Linux | Only the Pi-side primitive; no capture, transport, encryption or key release |
 
-No listed tool combines macOS system-wide key capture, an encrypted and authenticated link, `/dev/uinput` injection and key release on disconnect.
+No listed tool combines system-wide key capture on macOS and Windows, an encrypted and authenticated link, `/dev/uinput` injection and key release on disconnect.
 
 ## 4. Operating limits
 
@@ -46,5 +46,5 @@ No listed tool combines macOS system-wide key capture, an encrypted and authenti
 | macOS permissions | Key capture and suppression need Input Monitoring and Accessibility. A rebuilt or unsigned interpreter can lose the grant |
 | Windows capture | A hook does not see windows that run as administrator unless `offkey` does too; Ctrl+Alt+Del and Windows+L cannot be forwarded |
 | Input privilege | Access to `/dev/uinput` equals physical keyboard access. `offkeyd` runs as the dedicated `offkey` account with a scoped udev rule |
-| Layout | macOS and Linux differ in Command versus Super and in ISO versus ANSI. The mapping is in [architecture.md](architecture.md#6-key-mapping) |
+| Layout | Command (macOS) and the Windows key map to Linux Super; macOS ISO and ANSI keyboards differ. The mapping is in [architecture.md](architecture.md#6-key-mapping) |
 | Keys without a Linux code | Fn and media keys are not forwarded |
