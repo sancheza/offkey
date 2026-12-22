@@ -63,7 +63,15 @@ def test_log_buffer_keeps_recent_records():
     log.removeHandler(buf)
 
 
-def test_chord_and_key_text():
+def test_chord_and_key_text_on_windows(monkeypatch):
+    monkeypatch.setattr(tui.sys, "platform", "win32")
+    assert tui.chord_text(["ctrl", "alt", "meta", "k"]) == "Control+Alt+Windows+K"
+    assert tui.key_text("rightalt") == "Right Alt"
+    assert tui.key_text("rightmeta") == "Right Windows"
+
+
+def test_chord_and_key_text(monkeypatch):
+    monkeypatch.setattr(tui.sys, "platform", "darwin")
     assert tui.chord_text(["ctrl", "alt", "meta", "k"]) == "Control+Option+Command+K"
     assert tui.chord_text(["ctrl", "alt", "meta", "esc"]) == "Control+Option+Command+Esc"
     assert tui.key_text("rightalt") == "Right Option"

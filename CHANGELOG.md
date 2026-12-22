@@ -6,6 +6,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/2.0.0/). Versions follo
 
 ### Changed
 
+- On Windows the interface names the keys Alt and Windows instead of Option and Command.
+- The documents describe the sender as macOS or Windows.
+- CI runs the tests on Linux, macOS and Windows, in random order.
 - `docs/usage.md`: Getting started is two parts. Part 1 sets up the target, with a collapsible block per target (Raspberry Pi OS, Batocera) to follow top to bottom. Part 2 sets up the sender, with Windows blocks inside each step.
 
 ### Fixed

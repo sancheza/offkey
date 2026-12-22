@@ -1,13 +1,13 @@
-"""Arm/disarm and routing logic for the macOS sender. Pure logic; no OS calls.
+"""Arm/disarm and routing logic for the sender. Pure logic; no OS calls.
 
 `handle` receives every physical key transition (already mapped to Linux
-codes) and returns True when the event must be hidden from the Mac.
+codes) and returns True when the event must be hidden from the sender.
 
 States:
-    Disarmed  every key stays on the Mac.
+    Disarmed  every key stays on the sender.
     Armed     every key goes to the Pi, except the toggle chord, the panic
               chord and the latch key.
-    Paused    armed, but keys stay on the Mac. A tap of the latch key (press
+    Paused    armed, but keys stay on the sender. A tap of the latch key (press
               and release with no other key between) switches between Armed
               and Paused. Held with another key, the latch key is an ordinary
               modifier.
@@ -36,7 +36,7 @@ def _chord_hit(chord: Chord, code: int, physical: KeyTracker) -> bool:
 
 
 class Controller:
-    """Decides which key events go to the Pi and which stay on the Mac."""
+    """Decides which key events go to the Pi and which stay on the sender."""
 
     def __init__(self, sender, toggle: Chord, panic: Chord,
                  latch: Optional[int] = None,
@@ -120,7 +120,7 @@ class Controller:
             self._latch_clean = True
             self._latch_sent = False
             # While armed the press is held back until it is known to be a
-            # modifier; while paused it passes to the Mac untouched.
+            # modifier; while paused it passes to the sender untouched.
             return not self.paused
 
         self._latch_down = False
@@ -197,7 +197,7 @@ class Controller:
         self._notify(f"DISARMED: keyboard is local{suffix}")
 
     def connection_lost(self) -> None:
-        """Called when the link drops: return the keyboard to the Mac."""
+        """Called when the link drops: return the keyboard to the sender."""
         self.armed = False
         self.paused = False
         self._latch_down = False

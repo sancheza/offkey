@@ -8,7 +8,7 @@ How the sender and the daemon work and what they put on the network and the disk
 |---|---|---|
 | Launchers | `offkey`, `offkeyd`, `offkey.cmd`, `offkeyd.cmd` | Run the script with the folder's `.venv`, through a symbolic link if needed, so no path has to be typed |
 | Sender CLI | `scripts/offkey.py` | Parses configuration, wires the pieces, runs the capture loop |
-| Capture (macOS) | `core/mac_capture.py` | `CGEventTap` on key down, key up and modifier changes; hides forwarded events from the Mac. Modifier-change events for keys that are not modifiers pass through, and an error in the handler is logged and the key passed through, so the capture thread never ends |
+| Capture (macOS) | `core/mac_capture.py` | `CGEventTap` on key down, key up and modifier changes; hides forwarded events from macOS. Modifier-change events for keys that are not modifiers pass through, and an error in the handler is logged and the key passed through, so the capture thread never ends |
 | Capture (Windows) | `core/win_capture.py` | Low-level keyboard hook (`WH_KEYBOARD_LL`) through `ctypes`; hides forwarded events from Windows |
 | Capture selection | `core/capture.py` | Chooses the capture class for the operating system |
 | Paths | `core/paths.py` | Default configuration and key file locations |
@@ -17,7 +17,7 @@ How the sender and the daemon work and what they put on the network and the disk
 | Interface | `core/tui.py` | Full-screen terminal interface (`curses`); screen content is built by a tested function |
 | Log format | `core/log_format.py` | Console log format and colors (dev ADR 0020) |
 | Pairing | `core/pairing.py` | 6-digit code pairing (SPAKE2) |
-| Key map | `core/keymap.py` | macOS virtual keycode to Linux `KEY_*` code |
+| Key map | `core/keymap.py` | macOS virtual keycode or Windows scan code to Linux `KEY_*` code |
 | Controller | `core/controller.py` | Arm/disarm state, chord detection, which events are forwarded |
 | Client | `core/client.py` | Connection, reconnect, send queue, heartbeat, latency samples |
 | Secure channel | `core/secure_channel.py` | Handshake, encryption, framing |
@@ -31,15 +31,15 @@ How the sender and the daemon work and what they put on the network and the disk
 ## 2. Data flow
 
 ```
-Mac                                                  Raspberry Pi
-CGEventTap -> Controller -> Client -> TCP (encrypted) -> Daemon -> /dev/uinput -> kernel input
+Sender                                               Raspberry Pi
+Capture    -> Controller -> Client -> TCP (encrypted) -> Daemon -> /dev/uinput -> kernel input
                  |                                        |
           arm / disarm                          held-key set, release on end
 ```
 
-1. The tap reports each key transition with the macOS keycode.
-2. The key map converts it to a Linux code; keys without a Linux code pass through to the Mac.
-3. The controller forwards the event when armed and hides it from the Mac.
+1. The capture reports each key transition: an event tap on macOS, a keyboard hook on Windows.
+2. The key map converts it to a Linux code; keys without a Linux code pass through to the sender.
+3. The controller forwards the event when armed and hides it from the sender.
 4. The client queues the message; one writer thread assigns sequence numbers and sends.
 5. The daemon decrypts, validates, updates the held-key set, writes `EV_KEY` and `SYN_REPORT`.
 
@@ -110,22 +110,22 @@ Release writes `EV_KEY` value 0 for every held key, newest first, then one `SYN_
 
 | State | Behavior |
 |---|---|
-| Disarmed | Nothing is forwarded; every key reaches Mac applications |
-| Armed | Every key except the toggle chord, the panic chord and the latch key goes to the Pi and is hidden from the Mac |
-| Paused | Armed, with keys staying on the Mac. A tap of the latch key switches between Armed and Paused. Pausing releases every key held on the Pi. The toggle chord disarms from either state |
-| Latch key tap | Press and release with no other key between. While Armed the press is held back from both the Mac and the Pi until it is known to be a tap or a modifier. While Paused it passes to the Mac |
-| Latch key with another key | While Armed, the sender sends the latch key press to the Pi, then the other key. While Paused, both stay on the Mac |
-| Keys already held when arming or resuming | Their release reaches the Mac, so the Mac never sees an unmatched press |
+| Disarmed | Nothing is forwarded; every key reaches the sender's applications |
+| Armed | Every key except the toggle chord, the panic chord and the latch key goes to the Pi and is hidden from the sender |
+| Paused | Armed, with keys staying on the sender. A tap of the latch key switches between Armed and Paused. Pausing releases every key held on the Pi. The toggle chord disarms from either state |
+| Latch key tap | Press and release with no other key between. While Armed the press is held back from both the sender and the Pi until it is known to be a tap or a modifier. While Paused it passes to the sender |
+| Latch key with another key | While Armed, the sender sends the latch key press to the Pi, then the other key. While Paused, both stay on the sender |
+| Keys already held when arming or resuming | Their release reaches the sender, so it never sees an unmatched press |
 | Chord keys | The final chord key (press and release) is consumed; modifiers pressed first are forwarded while armed and released on disarm |
 | Link lost | The controller disarms immediately; the client reconnects in the background and stays disarmed |
-| Auto-repeat | macOS repeat events for forwarded keys are dropped; the Pi's kernel repeats because the virtual keyboard enables `EV_REP` |
-| Caps Lock | macOS reports one event per toggle; the sender sends a press and release |
+| Auto-repeat | The sender's repeat events for forwarded keys are dropped; the Pi's kernel repeats because the virtual keyboard enables `EV_REP` |
+| Caps Lock (macOS) | macOS reports one event per toggle; the sender sends a press and release |
 
 The client sends a heartbeat `PING` every second. It treats five missed intervals as a lost link.
 
 ## 6. Key mapping
 
-Defined in `core/keymap.py`. Command maps to Meta (Linux Super), Option to Alt, Delete to Backspace, Forward Delete to Delete.
+Defined in `core/keymap.py`. On macOS, Command maps to Meta (Linux Super), Option to Alt, Delete to Backspace, Forward Delete to Delete.
 
 | Case | Mapping |
 |---|---|
@@ -153,7 +153,7 @@ Windows keys map by hardware scan code (the physical key position); extended key
 | Item | Detail |
 |---|---|
 | Key file (both hosts) | Hex pre-shared key, mode 600 |
-| Configuration | `offkey.toml` (Mac), `offkeyd.toml` (Pi) |
-| Network | TCP port 7878 (configurable), Mac to Pi |
+| Configuration | `offkey.toml` (sender), `offkeyd.toml` (Pi) |
+| Network | TCP port 7878 (configurable), sender to Pi |
 | Device | `/dev/uinput`, virtual keyboard named `offkeyd virtual keyboard` |
 | Logs | Standard output (journal under systemd); key codes are not logged |

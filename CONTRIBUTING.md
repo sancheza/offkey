@@ -2,16 +2,20 @@
 
 ## 1. Development Setup
 
-**Requirements:** Python 3.11+, Git. The sender needs macOS; the tests run on macOS and Linux.
+**Requirements:** Python 3.11+, Git. The sender runs on macOS or Windows; the tests run on macOS, Windows and Linux.
 
 ```bash
 git clone https://github.com/sancheza/offkey.git
 cd offkey
 python3 -m venv .venv
-.venv/bin/pip install -r requirements.txt
+.venv/bin/pip install -r requirements.txt -c constraints.txt
 .venv/bin/pip install -e .
 .venv/bin/python -m pytest
 ```
+
+On Windows, use `.venv\Scripts\python -m pip` and `.venv\Scripts\python -m pytest`.
+
+Tests run in random order. The run prints `Using --randomly-seed=N`; repeat that order with `--randomly-seed=N`.
 
 Expected output ends with:
 

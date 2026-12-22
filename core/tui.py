@@ -8,6 +8,7 @@ import collections
 import contextlib
 import curses
 import logging
+import sys
 import threading
 import time
 from dataclasses import dataclass, field
@@ -259,9 +260,14 @@ def run(snapshot: Callable[[], Snapshot], should_quit: Callable[[], bool],
 
 
 def chord_text(names: List[str]) -> str:
-    """`ctrl+alt+meta+k` as `Control+Option+Command+K` (macOS wording)."""
-    words = {"ctrl": "Control", "alt": "Option", "meta": "Command", "shift": "Shift",
-             "esc": "Esc"}
+    """`ctrl+alt+meta+k` as `Control+Option+Command+K`.
+
+    Windows names the same keys `Control+Alt+Windows+K`.
+    """
+    words = {"ctrl": "Control", "alt": "Option", "meta": "Command",
+             "shift": "Shift", "esc": "Esc"}
+    if sys.platform == "win32":
+        words.update(alt="Alt", meta="Windows")
     return "+".join(words.get(n.lower(), n.upper() if len(n) == 1 else n.capitalize())
                     for n in names)
 
@@ -270,6 +276,8 @@ def key_text(name: Optional[str]) -> str:
     """Readable name for a latch key such as `rightalt`."""
     names = {"rightalt": "Right Option", "rightmeta": "Right Command",
              "rightctrl": "Right Control", "capslock": "Caps Lock"}
+    if sys.platform == "win32":
+        names.update(rightalt="Right Alt", rightmeta="Right Windows")
     if not name or name.lower() == "none":
         return ""
     return names.get(name.lower(), name)

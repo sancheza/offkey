@@ -34,7 +34,7 @@ DEFAULT_LATCH = "rightalt"
 
 def build_parser() -> argparse.ArgumentParser:
     """Build the command-line parser."""
-    parser = argparse.ArgumentParser(description="Forward the Mac keyboard to an offkeyd Pi.")
+    parser = argparse.ArgumentParser(description="Forward a Mac or Windows keyboard to an offkeyd Pi.")
     parser.add_argument("-v", "--version", action="version", version=f"offkey {VERSION}")
     parser.add_argument("--config", help="TOML config file")
     parser.add_argument("--host", help="offkeyd host name or address")

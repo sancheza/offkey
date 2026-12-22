@@ -1,5 +1,7 @@
-# Versions CI installs (pip install -c constraints.txt). Regenerate with:
+# Versions CI installs (pip install -r requirements.txt -c constraints.txt).
+# Regenerate the unmarked lines with:
 #   .venv/bin/pip freeze | grep -iv "pyobjc\|offkey\|pylint\|astroid\|isort\|mccabe\|dill\|platformdirs\|tomlkit"
+# Update the platform-only lines (with markers) by hand.
 cffi==2.1.1
 cryptography==51.0.1
 iniconfig==2.3.1
@@ -9,3 +11,9 @@ pycparser==3.12
 Pygments==2.21.0
 pytest==9.2.0
 spake2==0.9
+pytest-randomly==5.1.0
+colorama==0.4.6; sys_platform == "win32"
+windows-curses==2.4.2; sys_platform == "win32"
+pyobjc-core==13.1; sys_platform == "darwin"
+pyobjc-framework-Cocoa==13.1; sys_platform == "darwin"
+pyobjc-framework-Quartz==13.1; sys_platform == "darwin"
