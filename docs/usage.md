@@ -10,6 +10,7 @@ Install, configure and operate `offkey` (Mac or Windows) and `offkeyd` (Raspberr
 | 🖥️ Sender: Windows (limited support) | Windows 10 or later, Python 3.11+ from python.org. The interface uses `windows-curses`, installed by `requirements.txt`. Not tested with a physical keyboard so far (see [requirements](requirements.md), P6). Steps: the 🖥️ Windows blocks in Part 2. | `py --version` |
 | <img src="images/target-raspberry-pi.svg" width="18" height="18" alt="Raspberry Pi"> Target: Raspberry Pi, standard Raspberry Pi OS install | Raspberry Pi OS Bookworm or later, `sudo` access, internet access | `python3 --version` |
 | 🎮 Target: Raspberry Pi running Batocera | Python 3.11+ (Batocera ships 3.12 or later; 3.14 on Batocera 44), root login over SSH. Steps: the 🎮 Batocera block in Part 1. | `python3 --version` |
+| 🔗 Target: Steam Link (hardware, discontinued) | Root login over SSH, enabled once through a USB file; no package manager, no on-device Python or compiler. A build machine (macOS on Apple Silicon) with `zig`, `llvm-readelf` and `python@3.11` cross-builds the runtime. Steps: the 🔗 Steam Link block in Part 1. | `uname -a` on the Steam Link |
 | Network | The sender reaches the Pi on TCP ports 7878 (keys) and 7879 (pairing); both can be changed (section 4, Ports) | `ping <pi host>` |
 
 ## 2. Getting started
@@ -116,6 +117,98 @@ offkeyd is running
 After `batocera-services stop offkeyd` it prints `offkeyd is stopped`. The service script runs `scripts/ensure_env.py` on every start: when a Batocera update has replaced the system Python and `.venv` no longer works, it rebuilds `.venv` in the background (about 20 seconds with a network; verified 2026-12-21) and then starts `offkeyd`. The status reads `offkeyd is running` while the rebuild runs; the log shows its progress. The log is `/userdata/system/logs/offkeyd.log`; `batocera-services list user` lists the service names.
 
 To run in the foreground instead of as a service: `/userdata/system/offkey/offkeyd --psk-file /userdata/system/offkey-config/psk`. Expected output: `INFO:    listening on 0.0.0.0:7878`.
+
+</details>
+
+<details>
+<summary><b>🔗 Steam Link</b> (hardware, discontinued; click to open; verified 2026-12-23)</summary>
+
+The Steam Link has no package manager, no on-device Python and no compiler. A build machine cross-compiles a static Python interpreter and packages it with `offkeyd`; the Steam Link only unpacks and runs it. `--pair` cannot run on the Steam Link itself ([ADR 0011](adr/0011-steam-link-target.md)): a key file is copied to both sides instead of pairing interactively.
+
+#### Step 1. Enable SSH and log in to the target
+
+**Starting Host & Directory:** any computer, any directory.
+
+| # | Task | How |
+|---|---|---|
+| 1 | Create the enable file | On a FAT32 USB drive, create an empty file at `/steamlink/config/system/enable_ssh.txt` |
+| 2 | Apply it | Plug the drive into the Steam Link and power-cycle it |
+| 3 | Log in | `ssh root@<steam link host>` — default password `steamlink123` |
+| 4 | Change the password | `passwd` |
+
+SSH stays enabled until the next factory reset.
+
+> [!NOTE]
+> The root filesystem is read-only; only `/mnt/scratch` and `/mnt/config` (and `/etc`, `/var` and `/usr/local` through an overlay) are writable. The runtime is unpacked under `/mnt/scratch`.
+
+#### Step 2. Build the runtime
+
+**Starting Host & Directory:** a macOS (Apple Silicon) build machine, the `offkey` repository.
+
+```
+brew install zig llvm python@3.11
+python3 scripts/build_steamlink_runtime.py
+```
+
+```
+Bundle ready: dist/steamlink.tar.gz
+```
+
+The build cross-compiles a statically linked CPython 3.11 for `arm-linux-musleabihf` with Zig as the C compiler (no separate cross toolchain needed) and packages it with `offkeyd` and its dependencies. It needs no network access to the Steam Link itself; `--output-dir` and `--build-dir` change where it writes, and `--dry-run` prints the steps without building.
+
+#### Step 3. Install on the target
+
+**Starting Host & Directory:** build machine, then the target.
+
+```
+scp dist/steamlink.tar.gz root@<steam link host>:/mnt/scratch/offkeyd-steamlink.tar.gz
+ssh root@<steam link host>
+cd /mnt/scratch && tar xzf offkeyd-steamlink.tar.gz && cd steamlink
+export PYTHONHOME=/mnt/scratch/steamlink PYTHONPATH=/mnt/scratch/steamlink/Lib:/mnt/scratch/steamlink
+./python.exe --version
+```
+
+```
+Python 3.11.11
+```
+
+#### Step 4. Create a key and start the target
+
+**Starting Host & Directory:** build machine for the first command, then the target.
+
+Pairing cannot run on the Steam Link, so create a key directly and copy it to both sides:
+
+```
+./offkey --init-key /tmp/steamlink.psk
+scp /tmp/steamlink.psk root@<steam link host>:/mnt/scratch/steamlink_psk.hex
+ssh root@<steam link host> chmod 600 /mnt/scratch/steamlink_psk.hex
+```
+
+On the target (same session as Step 3, environment already exported):
+
+```
+./python.exe scripts/offkeyd.py --psk-file /mnt/scratch/steamlink_psk.hex
+```
+
+```
+INFO:    listening on 0.0.0.0:7878
+```
+
+On the sender, point `offkey` at the same key file and the target's host instead of pairing:
+
+```
+./offkey --host <steam link host> --psk-file /tmp/steamlink.psk
+```
+
+> [!WARNING]
+> `offkeyd` does not survive a reboot: no `systemd` or `batocera-services` equivalent has been found on this device yet, so it is started by hand over SSH each session (Step 4's last command).
+
+> [!NOTE]
+> The device's Wi-Fi radio ships with power management on, adding tens of milliseconds of latency. Disable it each session: `iwconfig mlan0 power off` (this device has `iwconfig`, not `iw`).
+
+#### Step 5. Verify
+
+There is no `evtest` on this device. Arm the sender (Control+Option+Command+K) and navigate the Steam Link's own on-screen menu with the arrow keys; the selection should move once per key press.
 
 </details>
 
@@ -241,6 +334,7 @@ Press Control+Option+Command+K on the sender to arm, then type.
 |---|---|
 | Raspberry Pi OS | On the Pi run `sudo evtest`, select `offkeyd virtual keyboard`. Each key shows `value 1` (press) and `value 0` (release). |
 | 🎮 Batocera | Use the arrow keys and Enter; the selection in the on-screen menu moves on the Batocera display. |
+| 🔗 Steam Link | Use the arrow keys; the selection in the on-screen menu moves on the Steam Link display. |
 
 Press the chord again to return the keyboard to the sender.
 

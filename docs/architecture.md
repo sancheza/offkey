@@ -21,12 +21,13 @@ How the sender and the daemon work and what they put on the network and the disk
 | Controller | `core/controller.py` | Arm/disarm state, chord detection, which events are forwarded |
 | Client | `core/client.py` | Connection, reconnect, send queue, heartbeat, latency samples |
 | Secure channel | `core/secure_channel.py` | Handshake, encryption, framing |
+| Crypto fallback | `core/fallback_crypto.py` | Pure Python ChaCha20-Poly1305 and HKDF-SHA256, used automatically only where the compiled `cryptography` package cannot be installed (for example a cross-built target with no OpenSSL or Rust toolchain) |
 | Protocol | `core/protocol.py` | 16-byte message format and validation |
 | Environment repair | `scripts/ensure_env.py` | Standard library only; checks `.venv` and rebuilds it after a system Python change; run by the service before every start |
 | Daemon CLI | `scripts/offkeyd.py` | Parses configuration, opens the virtual keyboard, runs the server |
 | Daemon | `core/daemon.py` | Accepts connections, enforces one session, applies keys, releases held keys |
 | Key tracker | `core/key_state.py` | Set of keys currently held |
-| Virtual keyboard | `core/uinput_sink.py` | `/dev/uinput` device through `ioctl` and `write` (standard library) |
+| Virtual keyboard | `core/uinput_sink.py` | `/dev/uinput` device through `ioctl` and `write` (standard library). Falls back to the pre-4.5-kernel `uinput_user_dev` write-based setup, and always writes one `input_event` per `write()` call for kernels older than 3.11 ([ADR 0011](adr/0011-steam-link-target.md)) |
 
 ## 2. Data flow
 

@@ -14,3 +14,4 @@ Decisions specific to `offkey`. Format and lifecycle: dev ADR 0001.
 | [0008](0008-keystroke-acknowledgements.md) | Acknowledge each key so the sender can measure keystroke latency | Accepted |
 | [0009](0009-self-repairing-python-environment.md) | Rebuild the Python environment automatically | Accepted |
 | [0010](0010-find-targets-by-probing.md) | Find targets by probing the key port | Accepted |
+| [0011](0011-steam-link-target.md) | Steam Link as a daemon target | Accepted |

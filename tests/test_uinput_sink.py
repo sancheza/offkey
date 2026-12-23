@@ -54,19 +54,26 @@ def test_setup_sequence(monkeypatch):
 
 
 def test_key_press_and_release_each_end_with_syn(monkeypatch):
+    # Pre-3.11 kernels (commit cbf0541374e2) process only one input_event
+    # per write() call, so each event is its own write(), never batched.
     kernel, sink = make(monkeypatch)
     sink.key(30, True)
     sink.key(30, False)
-    assert events(kernel.writes[0]) == [(1, 30, 1), (0, 0, 0)]
-    assert events(kernel.writes[1]) == [(1, 30, 0), (0, 0, 0)]
+    assert [events(w)[0] for w in kernel.writes] == [
+        (1, 30, 1), (0, 0, 0), (1, 30, 0), (0, 0, 0),
+    ]
+    assert all(len(w) == uinput_sink._EVENT.size for w in kernel.writes)  # pylint: disable=protected-access
 
 
 def test_release_batches_codes_with_one_syn(monkeypatch):
     kernel, sink = make(monkeypatch)
     sink.release([42, 29])
-    assert events(kernel.writes[0]) == [(1, 42, 0), (1, 29, 0), (0, 0, 0)]
+    assert [events(w)[0] for w in kernel.writes] == [
+        (1, 42, 0), (1, 29, 0), (0, 0, 0),
+    ]
+    before = len(kernel.writes)
     sink.release([])
-    assert len(kernel.writes) == 1
+    assert len(kernel.writes) == before
 
 
 def test_close_destroys_device(monkeypatch):

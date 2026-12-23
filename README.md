@@ -1,8 +1,8 @@
 # OffKey
 
-Ever wanted to interact with your Raspberry Pi appliance without connecting a physical keyboard? Whether you're running Batocera, RetroPie, or another Raspberry Pi-based system, sometimes you just need to send a few keystrokes.
+Ever wanted to interact with a headless Linux appliance without connecting a physical keyboard? Whether it's a Raspberry Pi running Batocera, RetroPie or another Raspberry Pi-based system, or a Steam Link, sometimes you just need to send a few keystrokes.
 
-Now you can send keyboard input directly from your Mac or Windows PC to your Raspberry Pi over your local network.
+Now you can send keyboard input directly from your Mac or Windows PC to your Raspberry Pi or Steam Link over your local network.
 
 Simply run the lightweight service on your Pi, connect from your computer, and start typing.
 
@@ -11,12 +11,12 @@ No Bluetooth. No additional hardware. No physical keyboard. Just a simple way to
 
 **Introducing OffKey**
 
-Forward a Mac or Windows keyboard to a headless Raspberry Pi over Wi-Fi. The Pi receives each key through `/dev/uinput` as a physical USB keyboard: consoles, login prompts and evdev programs work with no desktop.
+Forward a Mac or Windows keyboard to a headless Raspberry Pi, Batocera system or Steam Link over Wi-Fi. The target receives each key through `/dev/uinput` as a physical USB keyboard: consoles, login prompts and evdev programs work with no desktop.
 
 | Part | Runs on | Entry point |
 |---|---|---|
 | `offkey` | macOS (Apple Silicon), or Windows with limited support ([status](docs/requirements.md#4-platform)) | `scripts/offkey.py` |
-| `offkeyd` | Raspberry Pi | `scripts/offkeyd.py` |
+| `offkeyd` | Raspberry Pi, Batocera, or Steam Link | `scripts/offkeyd.py` |
 
 ## 1. Features
 
