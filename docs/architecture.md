@@ -12,7 +12,7 @@ How the sender and the daemon work and what they put on the network and the disk
 | Capture (Windows) | `core/win_capture.py` | Low-level keyboard hook (`WH_KEYBOARD_LL`) through `ctypes`; hides forwarded events from Windows |
 | Capture selection | `core/capture.py` | Chooses the capture class for the operating system |
 | Paths | `core/paths.py` | Default configuration and key file locations |
-| Target scan | `core/scan.py` | Probes the key port on each address in a range with the first handshake message; offkeyd answers with its nonce |
+| Target scan | `core/scan.py` | Probes the key port on each address in a range with the first handshake message; offkeyd answers with its nonce. Names come from reverse DNS; a target whose lookup takes over 4 seconds is listed without one |
 | Sender setup | `core/sender_setup.py` | Pairing, scan, pick list, saving the chosen target, first-run guide |
 | Interface | `core/tui.py` | Full-screen terminal interface (`curses`); screen content is built by a tested function |
 | Log format | `core/log_format.py` | Console log format and colors (dev ADR 0020) |
