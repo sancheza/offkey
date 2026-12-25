@@ -40,7 +40,9 @@ class Controller:
 
     def __init__(self, sender, toggle: Chord, panic: Chord,
                  latch: Optional[int] = None,
-                 notify: Callable[[str], None] = _log_notify) -> None:
+                 notify: Callable[[str], None] = _log_notify,
+                 target: str = "Pi",
+                 on_armed: Callable[[bool], None] = lambda armed: None) -> None:
         """Args:
             sender: object with `key(code, down)`, `release_all()` and
                 `is_connected()`.
@@ -49,12 +51,16 @@ class Controller:
             latch: Linux code of the key whose tap switches between Armed and
                 Paused; None disables the feature.
             notify: called with a status line on every state change.
+            target: what status lines call the target.
+            on_armed: called with True on arming and False on disarming.
         """
         self._sender = sender
         self._toggle = toggle
         self._panic = panic
         self._latch = latch
         self._notify = notify
+        self._target = target
+        self._on_armed = on_armed
         self._physical = KeyTracker()
         self._forwarded = KeyTracker()
         self._local_held: Set[int] = set()
@@ -147,12 +153,13 @@ class Controller:
         if self.paused:
             self.paused = False
             self._local_held = set(self._physical.held()) - {self._latch}
-            self._notify("ARMED: keyboard forwarded to the Pi")
+            self._notify(f"ARMED: keyboard forwarded to the {self._target}")
         else:
             self.paused = True
             self._local_held.clear()
             self._release_forwarded()
-            self._notify("PAUSED: keyboard is local; tap the latch key to send to the Pi")
+            self._notify("PAUSED: keyboard is local; tap the latch key to send to the "
+                         f"{self._target}")
 
     def _release_forwarded(self) -> None:
         for code in self._forwarded.drain():
@@ -181,13 +188,15 @@ class Controller:
         self._latch_down = False
         self.armed = True
         self.paused = False
-        self._notify("ARMED: keyboard forwarded to the Pi")
+        self._notify(f"ARMED: keyboard forwarded to the {self._target}")
+        self._on_armed(True)
         return True
 
     def disarm(self, reason: str = "") -> None:
         """Stop forwarding and release every key held on the Pi."""
         if not self.armed and not self._forwarded.held():
             return
+        was_armed = self.armed
         self.armed = False
         self.paused = False
         self._latch_down = False
@@ -195,12 +204,17 @@ class Controller:
         self._release_forwarded()
         suffix = f" ({reason})" if reason else ""
         self._notify(f"DISARMED: keyboard is local{suffix}")
+        if was_armed:
+            self._on_armed(False)
 
     def connection_lost(self) -> None:
         """Called when the link drops: return the keyboard to the sender."""
+        was_armed = self.armed
         self.armed = False
         self.paused = False
         self._latch_down = False
         self._local_held.clear()
         self._forwarded.drain()
         self._notify("DISARMED: connection lost")
+        if was_armed:
+            self._on_armed(False)

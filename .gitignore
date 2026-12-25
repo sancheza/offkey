@@ -9,6 +9,8 @@ dist/
 *.psk
 *.key
 *.token
+*.pem
+devices.toml
 .env
 .env.*
 !.env.example

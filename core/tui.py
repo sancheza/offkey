@@ -11,10 +11,10 @@ import logging
 import sys
 import threading
 import time
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any, Callable, Deque, Dict, List, Optional, Tuple
 
-from core import log_format
+from core import help_screen, log_format
 
 Line = List[Tuple[str, str]]  # (text, style)
 
@@ -41,6 +41,10 @@ class Snapshot:
     key_stats: Dict[str, float] = field(default_factory=dict)
     key_last_ms: float = 0.0
     logs: List[Tuple[str, str, str]] = field(default_factory=list)  # time, level, text
+    kind: str = "offkeyd"
+    device: str = ""  # name of the connected saved device
+    devices: List[Tuple[str, str, str]] = field(default_factory=list)  # name, type, host
+    selected: int = -1  # row the arrows are on, shown while disarmed
 
 
 class LogBuffer(logging.Handler):
@@ -60,16 +64,9 @@ class LogBuffer(logging.Handler):
         return list(self._records)[-count:]
 
 
-def build_lines(snap: Snapshot, height: int) -> List[Line]:
-    """Styled lines for a screen `height` rows tall."""
-    word, style, meaning = STATE_TEXT.get(snap.state, STATE_TEXT["disarmed"])
-    link_style, link_text = ("info", "connected") if snap.connected else ("error", "not connected")
-    lines: List[Line] = [
-        [(f"offkey {snap.version}", "bold")],
-        [],
-        [("Pi        ", "label"), (f"{snap.host}:{snap.port}  ", "plain"), (link_text, link_style)],
-        [("State     ", "label"), (word, style), (f"  {meaning}", "plain")],
-    ]
+def _latency_lines(snap: Snapshot) -> List[Line]:
+    """The heartbeat and keystroke round-trip rows."""
+    lines: List[Line] = []
     if snap.stats:
         s = snap.stats
         lines.append([("Latency   ", "label"), (
@@ -85,19 +82,54 @@ def build_lines(snap: Snapshot, height: int) -> List[Line]:
             f"(last {int(k['count'])} keys)", "plain")])
     else:
         lines.append([("Keystroke ", "label"), ("send a key to measure; needs an updated target", "dim")])
+    return lines
+
+
+def _device_lines(snap: Snapshot) -> List[Line]:
+    """One numbered row for each saved device, the current one marked."""
+    width = max(len(name) for name, _, _ in snap.devices)
+    lines: List[Line] = []
+    for number, (name, kind, host) in enumerate(snap.devices, start=1):
+        current = name == snap.device
+        marked = snap.state == "disarmed" and number - 1 == snap.selected
+        key = str(number) if number <= 9 else " "
+        kind_text = "Chromecast" if kind == "chromecast" else "offkeyd"
+        lines.append([(f"{'>' if marked else ' '} {key}  {name:<{width}}  {kind_text:<10}  {host}"
+                       + ("   (current)" if current else ""), "bold" if marked else "info" if current else "plain")])
+    return lines
+
+
+def build_lines(snap: Snapshot, height: int) -> List[Line]:
+    """Styled lines for a screen `height` rows tall."""
+    word, style, meaning = STATE_TEXT.get(snap.state, STATE_TEXT["disarmed"])
+    cast = snap.kind == "chromecast"
+    target = "Chromecast" if cast else "Pi"
+    meaning = meaning.replace("the Pi", f"the {target}")
+    link_style, link_text = ("info", "connected") if snap.connected else ("error", "not connected")
+    lines: List[Line] = [
+        [(f"offkey {snap.version}", "bold"), ("    ? help", "dim")],
+        [],
+        [("Target    " if cast else "Pi        ", "label"), (f"{snap.host}:{snap.port}  ", "plain"), (link_text, link_style)],
+        [("State     ", "label"), (word, style), (f"  {meaning}", "plain")],
+    ]
+    if not cast:  # the Chromecast protocol reports no round trips
+        lines += _latency_lines(snap)
+    if snap.devices:
+        lines += [[], [("Devices", "bold"), ("  ↑↓ then Enter, or a number, to switch", "dim")]]
+        lines += _device_lines(snap)
     lines += [
         [],
         [("Keys", "bold")],
         [(f"  {snap.toggle_text:<34}", "plain"), ("arm or disarm", "plain")],
-        [(f"  {snap.panic_text:<34}", "plain"), ("disarm and release every key on the Pi", "plain")],
+        [(f"  {snap.panic_text:<34}", "plain"), (f"disarm and release every key on the {target}", "plain")],
     ]
     if snap.latch_name:
         lines.append([(f"  Tap {snap.latch_name:<30}", "plain"),
-                      ("switch between the Pi and this computer while armed", "plain")])
+                      (f"switch between the {target} and this computer while armed", "plain")])
     lines += [
         [("  s", "plain"), ("                                 scan the network for targets and pick one", "plain")],
         [("  q or Control+C", "plain"), ("                     quit", "plain")],
-        [("  s and q reach this screen only while disarmed or paused", "dim")],
+        [("  s, q and the numbers reach this screen only while disarmed or paused", "dim")],
         [],
         [("Log", "bold")],
     ]
@@ -197,6 +229,8 @@ def _init_styles() -> Dict[str, int]:
               "info": 0, "warning": 0, "error": 0, "debug": 0}
     import os  # pylint: disable=import-outside-toplevel
 
+    styles.update(accent=curses.A_BOLD, frame=0, head=curses.A_REVERSE | curses.A_BOLD,
+                  key=curses.A_BOLD, footer=curses.A_REVERSE)
     if os.environ.get("NO_COLOR") or not curses.has_colors():
         styles["warning"] = curses.A_BOLD
         styles["error"] = curses.A_BOLD | curses.A_REVERSE
@@ -209,6 +243,9 @@ def _init_styles() -> Dict[str, int]:
              ("error", curses.COLOR_RED), ("debug", curses.COLOR_CYAN)), start=1):
         curses.init_pair(index, color, -1)
         styles[name] = curses.color_pair(index)
+    styles.update(accent=styles["info"] | curses.A_BOLD, frame=styles["info"],
+                  head=styles["info"] | curses.A_REVERSE | curses.A_BOLD,
+                  key=styles["warning"] | curses.A_BOLD)
     return styles
 
 
@@ -229,12 +266,50 @@ def _draw(screen, styles: Dict[str, int], lines: List[Line]) -> None:
     screen.refresh()
 
 
+def device_for_key(snap: Snapshot, key: int) -> str:
+    """The saved device a number key switches to, or "" for none."""
+    index = key - ord("1")
+    if 0 <= index < min(9, len(snap.devices)) and snap.devices[index][0] != snap.device:
+        return snap.devices[index][0]
+    return ""
+
+
+def _show_help(screen, styles: Dict[str, int], snap: Snapshot,
+               should_quit: Callable[[], bool]) -> None:
+    """Show the help screen until a key is pressed; resizing redraws it."""
+    while not should_quit():
+        height, width = screen.getmaxyx()
+        _draw(screen, styles, help_screen.build(
+            snap.toggle_text, snap.panic_text, snap.latch_name, width, height))
+        if screen.getch() not in (-1, curses.KEY_RESIZE):
+            return
+
+
+def move_selection(snap: Snapshot, selected: int, key: int) -> Tuple[int, str]:
+    """Apply an arrow or Enter to the device list, only while disarmed.
+
+    Returns (row now selected, name of the device to switch to or "").
+    """
+    count = len(snap.devices)
+    if snap.state != "disarmed" or not count:
+        return selected, ""
+    if key in (curses.KEY_UP, ord("k")):
+        return (selected - 1) % count, ""
+    if key in (curses.KEY_DOWN, ord("j")):
+        return (selected + 1) % count, ""
+    if key in (10, 13, curses.KEY_ENTER) and 0 <= selected < count:
+        name = snap.devices[selected][0]
+        return selected, "" if name == snap.device else name
+    return selected, ""
+
+
 def run(snapshot: Callable[[], Snapshot], should_quit: Callable[[], bool],
         scan_fn: Optional[Callable] = None) -> Optional[str]:
     """Draw the screen until the user quits (`q` or Control+C) or `should_quit()`.
 
     `scan_fn(progress)` returns (range label, found targets); the `s` key runs
-    it and shows a pick list. Returns the address picked, or None.
+    it and shows a pick list. A number key picks a saved device. Returns the
+    address picked, `@name` for a saved device, or None.
     """
     picked: List[Optional[str]] = [None]
 
@@ -242,12 +317,25 @@ def run(snapshot: Callable[[], Snapshot], should_quit: Callable[[], bool],
         curses.curs_set(0)
         screen.timeout(200)
         styles = _init_styles()
+        selected = None
         while not should_quit():
             height, _ = screen.getmaxyx()
-            _draw(screen, styles, build_lines(snapshot(), height))
+            snap = snapshot()
+            if selected is None:  # start on the current device
+                names = [name for name, _, _ in snap.devices]
+                selected = names.index(snap.device) if snap.device in names else 0
+            snap = replace(snap, selected=selected)
+            _draw(screen, styles, build_lines(snap, height))
             key = screen.getch()
+            selected, name = move_selection(snap, selected, key)
+            name = name or device_for_key(snap, key)
+            if name:
+                picked[0] = f"@{name}"
+                return
             if key in (ord("q"), ord("Q"), 3):
                 return
+            if key == ord("?"):
+                _show_help(screen, styles, snap, should_quit)
             if key in (ord("s"), ord("S")) and scan_fn is not None:
                 choice = _scan_and_pick(screen, styles, scan_fn)
                 if choice:

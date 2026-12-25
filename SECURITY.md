@@ -38,6 +38,7 @@ Include:
 | Key file | Created with mode 600; both programs refuse a key file readable by group or others. |
 | Privilege | `offkeyd` runs as a dedicated non-root account with access to `/dev/uinput` only. |
 | Logging | Key codes are never logged. |
+| Chromecast | The link uses the Android TV remote protocol: TLS with certificates exchanged at pairing. The private key is stored with mode 600. Typed text is not logged. |
 
 Details: [docs/architecture.md](docs/architecture.md).
 

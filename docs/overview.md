@@ -1,6 +1,6 @@
 # offkey overview
 
-offkey sends the keyboard of a Mac or Windows PC to a headless Linux device over Wi-Fi: a Raspberry Pi, a Raspberry Pi running Batocera, or a Steam Link. The target receives each key as if it came from a physical USB keyboard, so consoles, login prompts and evdev programs work without a desktop environment.
+offkey sends the keyboard of a Mac or Windows PC to a headless Linux device over Wi-Fi: a Raspberry Pi, a Raspberry Pi running Batocera, or a Steam Link. It also types on a Chromecast with Google TV, which needs nothing installed ([ADR 0012](adr/0012-chromecast-target.md)). The Linux target receives each key as if it came from a physical USB keyboard, so consoles, login prompts and evdev programs work without a desktop environment.
 
 ## 1. Parts
 

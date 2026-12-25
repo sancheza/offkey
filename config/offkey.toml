@@ -13,5 +13,8 @@ latch = "rightalt"
 [scan]
 # network = "192.168.0.0/24"   # range scanned for targets; default: this computer's /24
 
+[sound]
+enabled = true   # tune on arm (rising) and disarm (falling)
+
 [timing]
 heartbeat_s = 1.0

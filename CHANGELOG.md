@@ -4,8 +4,15 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/2.0.0/). Versions follo
 
 ## Unreleased
 
+## 0.2.0 - 2026-12-25
+
 ### Added
 
+- `?` opens a help screen in the interface.
+- The interface opens without waiting for the connection.
+- Saved devices: `offkey <name>`, `--list`, `--default`, `--remove`, `--name`, and arrow or number keys in the interface. Each `offkeyd` device has its own key.
+- A rising tune on arm and a falling tune on disarm; `[sound] enabled = false` turns them off.
+- Chromecast with Google TV as a target, without `offkeyd`: pair with the TV's code, then type and navigate ([ADR 0012](docs/adr/0012-chromecast-target.md)). Adds `--type`, `[target] type`, and Android TV devices in the target scan. New dependency on macOS and Windows: `androidtvremote2`.
 - Steam Link (hardware, discontinued) as a daemon target: `scripts/build_steamlink_runtime.py` cross-builds a static Python 3.11 for the device with Zig and packages it with `offkeyd`; setup steps in `docs/usage.md`; decisions and verification status in [ADR 0011](docs/adr/0011-steam-link-target.md) and `docs/requirements.md` (P7).
 - `core/fallback_crypto.py`: a pure Python ChaCha20-Poly1305 and HKDF-SHA256 implementation, used automatically only where the compiled `cryptography` package cannot be installed.
 

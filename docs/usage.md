@@ -1,6 +1,6 @@
 # offkey usage
 
-Install, configure and operate `offkey` (Mac or Windows) and `offkeyd` (Raspberry Pi).
+Install, configure and operate `offkey` (Mac or Windows) and `offkeyd` (Raspberry Pi). A Chromecast with Google TV needs no `offkeyd` (section 2, Part 3).
 
 ## 1. Prerequisites
 
@@ -11,6 +11,7 @@ Install, configure and operate `offkey` (Mac or Windows) and `offkeyd` (Raspberr
 | <img src="images/target-raspberry-pi.svg" width="18" height="18" alt="Raspberry Pi"> Target: Raspberry Pi, standard Raspberry Pi OS install | Raspberry Pi OS Bookworm or later, `sudo` access, internet access | `python3 --version` |
 | 🎮 Target: Raspberry Pi running Batocera | Python 3.11+ (Batocera ships 3.12 or later; 3.14 on Batocera 44), root login over SSH. Steps: the 🎮 Batocera block in Part 1. | `python3 --version` |
 | 🔗 Target: Steam Link (hardware, discontinued) | Root login over SSH, enabled once through a USB file; no package manager, no on-device Python or compiler. A build machine (macOS on Apple Silicon) with `zig`, `llvm-readelf` and `python@3.11` cross-builds the runtime. Steps: the 🔗 Steam Link block in Part 1. | `uname -a` on the Steam Link |
+| 📺 Target: Chromecast with Google TV | On the same network as the sender; nothing to install. Steps: Part 2, Step 3, then Part 3. | none |
 | Network | The sender reaches the Pi on TCP ports 7878 (keys) and 7879 (pairing); both can be changed (section 4, Ports) | `ping <pi host>` |
 
 ## 2. Getting started
@@ -44,7 +45,7 @@ python3 -m venv .venv
 ```
 
 ```
-offkeyd 0.1.0
+offkeyd 0.2.0
 ```
 
 #### Step 2. Start the service on the target
@@ -94,7 +95,7 @@ python3 -m venv .venv
 ```
 
 ```
-offkeyd 0.1.0
+offkeyd 0.2.0
 ```
 
 #### Step 2. Start the service on the target
@@ -234,7 +235,7 @@ python3 -m venv .venv
 ```
 
 ```
-offkey 0.1.0
+offkey 0.2.0
 ```
 
 > **🖥️ Windows** (PowerShell; limited support). Without Git (verified 2026-12-21 on Windows 11 with Python 3.11):
@@ -281,9 +282,9 @@ Don't know the target's address? Run `./offkey --scan` instead: it lists the tar
 
 ```
 Enter the 6-digit code shown on the Pi: 123456
-Paired. Key saved to /Users/<you>/.config/offkey/psk
-Settings saved to /Users/<you>/.config/offkey/offkey.toml
-Start the sender with: offkey.py
+Name for this device (Enter for <name>):
+Paired. Key saved to /Users/<you>/.config/offkey/keys/<name>.psk
+Saved as <name>. Start it with: offkey.py <name>
 ```
 
 The target prints `paired with <sender address>; key written to <key file>`.
@@ -309,20 +310,20 @@ Add the terminal (or app) that runs `offkey` to **System Settings > Privacy & Se
 The sender opens a full-screen interface:
 
 ```
-offkey 0.1.0
+offkey 0.2.0    ? help
 
 Pi        <target host>:7878  connected
 State     DISARMED  keys stay on this computer
 Latency   waiting for samples
 ...
 Log
+12:00:00 INFO:    connecting to <target host>
 12:00:00 INFO:    connected to <target host>:7878
-12:00:00 INFO:    ready: press the toggle chord to arm
 ```
 
 (Format; abbreviated.) If no settings exist, `offkey.py` offers to scan the network for targets (or you type an address) and asks for the pairing code, so Step 4 can also happen here.
 
-The sender reads `~/.config/offkey/offkey.toml`, which pairing created. Use `--config <file>` for another file, or `--host <target host> --psk-file <file>` to run without one.
+The sender uses the default saved device, and reads other settings from `~/.config/offkey/offkey.toml` if it exists. Use `--config <file>` for another file, or `--host <target host> --psk-file <file>` to run without one.
 
 > **🖥️ Windows** (connection verified 2026-12-21; the full-screen interface and the physical keyboard are Not verified): `.\offkey.cmd`.
 
@@ -338,6 +339,46 @@ Press Control+Option+Command+K on the sender to arm, then type.
 
 Press the chord again to return the keyboard to the sender.
 
+### Part 3. Chromecast with Google TV
+
+No `offkeyd` and no Part 1: do Step 3 and Step 5, then pair and run.
+
+**Starting Host & Directory:** Sender, `offkey/`. Turn the TV on and select the Chromecast's input.
+
+```
+./offkey --pair --host <chromecast host>
+```
+
+```
+The TV will show a 6-character code. Turn it on and select the Chromecast's input.
+Enter the code shown on the TV: <code>
+Paired.
+```
+
+Run:
+
+```
+./offkey --host <chromecast host>
+```
+
+```
+Chromecast <chromecast host>:6466  connected
+```
+
+(Format; abbreviated.) `--host` is not needed when the Chromecast is the saved target. Arm with Control+Option+Command+K.
+
+| You press | The Chromecast gets |
+|---|---|
+| Letters, digits, punctuation, space | The character as text (US layout). Needs a text box on screen |
+| Arrows, Enter, Tab, Page Up, Page Down, Home | The same key |
+| Delete, Forward Delete | Delete, forward delete |
+| Esc | Back |
+| Control, Option or Command with a key | Nothing |
+| Caps Lock, function keys | Nothing |
+
+> [!NOTE]
+> Text goes to standard Android text boxes, such as Google TV search. An app that draws its own keyboard, such as YouTube, may ignore it.
+
 ## 3. Daily use
 
 The interface shows the target address and connection, the state (DISARMED, ARMED, PAUSED), the heartbeat round trip, the keystroke round trip and a log. The interface receives keys only while disarmed or paused; while armed they go to the Pi.
@@ -346,6 +387,9 @@ The interface shows the target address and connection, the state (DISARMED, ARME
 |---|---|
 | Control+Option+Command+K | Arm or disarm forwarding |
 | Control+Option+Command+Esc | Disarm and release every key on the Pi |
+| `?` (while disarmed or paused) | Help screen; any key closes it |
+| Up/Down or `k`/`j`, then Enter (while disarmed) | Switch to the marked saved device |
+| `1`-`9` (while disarmed or paused) | Switch to that saved device |
 | `s` (while disarmed or paused) | Scan the network for targets and pick one |
 | Tap Right Option (while armed) | Switch between Armed (keys go to the Pi) and Paused (keys stay on your computer) |
 
@@ -363,9 +407,42 @@ A tap is a press and release with no other key between. Right Option held with a
 
 Quit with `q` or Control+C (disarmed or paused); `offkey` disarms and releases the Pi's keys. Plain log lines are printed instead of the interface with `--plain`, or automatically when the output is not a terminal (for example when started from a script).
 
-### 3.1 Finding a target
+### 3.1 Saved devices
 
-`offkey.py --scan`, the `s` key in the full-screen interface, and the first-run guide all scan the network the same way: the sender tries the key port (7878, or `target.port`) on every address in the range and lists the ones that answer as `offkeyd`. A scan of a /24 takes about 2 seconds.
+Pairing saves the target in `devices.toml` under a name you choose. Each `offkeyd` device gets its own key, so pairing one leaves the others working.
+
+```
+./offkey --pair --host <target host> --name kitchen-pi
+./offkey --list
+```
+
+```
+* 1  pi                   offkeyd     pi.local
+  2  kitchen-pi           offkeyd     kitchen.local
+* = default
+```
+
+| Task | How |
+|---|---|
+| Connect to a device | `./offkey <name>` |
+| Switch while running | Disarm, then choose it under `Devices` with Up/Down and Enter, or press its number |
+| Change the default | `./offkey --default <name>` |
+| Forget a device | `./offkey --remove <name>` (`--dry-run` previews) |
+
+**Editing a saved device.** Quit `offkey`, then edit `~/.config/offkey/devices.toml` (`%APPDATA%\offkey\devices.toml` on Windows):
+
+| To change | Edit |
+|---|---|
+| Address | `host` under `[devices.<name>]` |
+| Name | The `[devices.<name>]` line, and `default` if it names this device. Leave `psk_file` |
+
+`offkey` rewrites this file when a device is added, removed or made the default, so comments are not kept.
+
+The target in an existing `offkey.toml` is added to the list the first time, with its current key. After that the list decides which device is used; `[target]` in `offkey.toml` applies only with `--config`.
+
+### 3.2 Finding a target
+
+`offkey.py --scan`, the `s` key in the full-screen interface, and the first-run guide all scan the network the same way: the sender tries the key port (7878, or `target.port`) on every address in the range and lists the ones that answer as `offkeyd`, plus Android TV devices (recognized on port 6467). A scan of a /24 takes about 2 seconds.
 
 | Where | What happens |
 |---|---|
@@ -373,11 +450,11 @@ Quit with `q` or Control+C (disarmed or paused); `offkey` disarms and releases t
 | `s` in the interface | A progress screen, then a pick list: Up/Down, Enter to pick, `r` to scan again, Esc to cancel. Works while disarmed or paused. |
 | First run | Asks whether to scan, then shows the list. |
 
-After you pick a target the sender checks whether this computer's key works with it. If it does, it asks before saving the target in `offkey.toml`. If it does not, it offers to pair first. Pairing replaces the key saved on this computer, so a device paired earlier stops working: only one target and one key are saved.
+Picking a saved device connects to it. Picking any other target offers to pair and save it under a name. With `--config`, the target is saved in that file instead, with one key.
 
 The range is this computer's /24 unless `[scan] network` in `offkey.toml` or `--scan-network` names another (section 4). Ranges larger than a /22 (1,024 addresses) are refused. Scan only networks you own: the sender opens a connection to every address in the range.
 
-### 3.2 Measuring latency
+### 3.3 Measuring latency
 
 The interface shows two round trips: the heartbeat (a frame sent every second) and the keystroke (each real key press, measured until the target has written it to the virtual keyboard: the last key, and the 50th, 95th and 99th percentile over the last 200 keys). The keystroke line reads "send a key to measure" until a key is sent, and stays that way when the target runs an older version. With `--plain`, `offkey` logs the same figures every `--stats-interval` seconds and on exit:
 
@@ -395,14 +472,15 @@ Command-line flags override the file.
 
 | Section | Key | Default | Meaning |
 |---|---|---|---|
-| `target` | `host` | none (required) | Pi host name or address |
+| `target` | `host` | none | Target host name or address; used with `--config`, and imported once into the device list |
 | `target` | `port` | `7878` | `offkeyd` port |
-| `security` | `psk_file` | none (required) | Key file path |
+| `target` | `type` | `offkeyd` | `offkeyd` or `chromecast`; `port` and `psk_file` are not used for a Chromecast |
+| `security` | `psk_file` | `~/.config/offkey/psk` | Key file path; saved devices have their own |
 | `keys` | `toggle` | `["ctrl","alt","meta","k"]` | Arm/disarm chord |
 | `keys` | `panic` | `["ctrl","alt","meta","esc"]` | Disarm-and-release chord |
 | `keys` | `latch` | `"rightalt"` | Key whose tap switches between Armed and Paused; `"none"` turns the feature off |
 | `timing` | `heartbeat_s` | `1.0` | Seconds between heartbeats |
-
+| `sound` | `enabled` | `true` | Rising tune on arm, falling tune on disarm |
 | `scan` | `network` | this computer's /24 | Range to scan, for example `"192.168.0.0/24"`; at most a /22 |
 
 **Ports.** Both ports are configurable. The sender and the Pi must use the same key port.
@@ -448,7 +526,9 @@ Chord names: `ctrl`, `shift`, `alt`, `meta` (either side), or a key from `core/k
 |---|---|---|
 | both | `-h`, `-v` | Help, version |
 | both | `--config`, `--port`, `--psk-file`, `--log-level` | Configuration overrides and log level |
-| `offkey` | `--host` | Pi address |
+| `offkey` | `--host` | Target address |
+| `offkey` | `<name>`, `--list`, `--default NAME`, `--remove NAME`, `--name` | Saved devices (section 3) |
+| `offkey` | `--type` | `offkeyd` or `chromecast`; detected when not given |
 | `offkey` | `--pair`, `--pair-port` | Pair with the Pi using the 6-digit code; pairing port |
 | `offkey` | `--scan`, `--scan-network CIDR` | Scan for targets and pick one; range to scan |
 | `ensure_env.py` | `--repo`, `--check`, `--wait` | Folder to repair; check only; seconds to retry while the network is down |
@@ -475,3 +555,6 @@ Chord names: `ctrl`, `shift`, `alt`, `meta` (either side), or a key from `core/k
 | `no usable key ... pair with offkeyd.py --pair` in the daemon log | The Pi has no key file yet | Step 4 |
 | `not connected; cannot arm` | No session | Wait for the `connected` line |
 | A key does nothing while armed | Paused state | Tap the latch key; the status line shows `ARMED` |
+| Typing does nothing on a Chromecast | No text box is focused, or the app draws its own keyboard | Select a standard text box, for example in Google TV search |
+| `not paired with a Chromecast` | This computer has no certificate | `./offkey --pair --host <chromecast host>` |
+| `does not accept this computer` | The Chromecast forgot the pairing | `./offkey --pair --host <chromecast host>` |

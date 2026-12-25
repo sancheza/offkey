@@ -1,7 +1,11 @@
 """Interactive setup for the sender: pairing, scanning for targets, choosing one.
 
 Used by scripts/offkey.py. Reads `args` (the parsed command line) for the
-options `host`, `port`, `config`, `psk_file`, `pair_port` and `scan_network`.
+options `host`, `port`, `config`, `psk_file`, `pair_port`, `scan_network`,
+`type` and `name`.
+
+Without --config, targets are kept in the device list (`core/devices.py`); with
+it, the one target is kept in that file.
 """
 
 import argparse
@@ -10,9 +14,10 @@ import os
 import sys
 from typing import List, Optional
 
-from core import config, pairing, paths, scan, secure_channel
+from core import chromecast, config, devices, pairing, paths, scan, secure_channel
 
 DEFAULT_PORT = scan.DEFAULT_PORT
+KINDS = ("offkeyd", "chromecast")
 
 
 def load_config(args: argparse.Namespace) -> dict:
@@ -32,22 +37,127 @@ def _settings(args: argparse.Namespace):
     return cfg, config_file, psk_file, port
 
 
-def pair(args: argparse.Namespace, guided: bool = False) -> int:
-    """Pair with offkeyd and save the key and a starter config."""
-    if not args.host:
-        print("error: --pair needs --host <target address>", file=sys.stderr)
-        return 2
-    psk_file = os.path.expanduser(args.psk_file or paths.default_psk_file())
+def target_kind(args: argparse.Namespace, cfg: dict, host: str) -> str:
+    """What `host` is: --type, else the config's `type` when it is the saved
+    target, else chromecast when the device identifies itself as Android TV.
+
+    Raises:
+        ValueError: If the type named is unknown.
+    """
+    kind = getattr(args, "type", None)
+    if not kind and config.get(cfg, "target", "host", None) == host:
+        kind = config.get(cfg, "target", "type", "offkeyd")
+    if not kind:
+        kind = "chromecast" if scan.android_tv_model(host) else "offkeyd"
+    if kind not in KINDS:
+        raise ValueError(f"unknown target type: {kind} (use {' or '.join(KINDS)})")
+    return kind
+
+
+def _pair_chromecast(host: str) -> int:
+    print("The TV will show a 6-character code. Turn it on and select the Chromecast's input.")
+    try:
+        chromecast.pair(host, lambda: input("Enter the code shown on the TV: ").strip())
+    except (OSError, ImportError) as error:
+        print(f"error: {error}", file=sys.stderr)
+        return 1
+    print("Paired.")
+    return 0
+
+
+def _pair_offkeyd(args: argparse.Namespace, host: str, psk_file: str) -> int:
     print("On the target, run ./offkeyd --pair --psk-file <key file> in the offkey folder "
           "(it shows a 6-digit code)")
     code = input("Enter the 6-digit code shown on the target: ").strip()
     try:
-        psk = pairing.pair_with(args.host, args.pair_port, code)
+        psk = pairing.pair_with(host, args.pair_port, code)
         pairing.write_psk_file(psk_file, psk)
     except (pairing.PairingError, OSError) as error:
         print(f"error: {error}", file=sys.stderr)
         return 1
     print(f"Paired. Key saved to {psk_file}")
+    return 0
+
+
+def pair_chromecast(args: argparse.Namespace, guided: bool = False) -> int:
+    """Pair with a Chromecast and save it in the --config file."""
+    status = _pair_chromecast(args.host)
+    if status:
+        return status
+    if config.write_sender_config(args.config, args.host, DEFAULT_PORT, "", "chromecast"):
+        print(f"Settings saved to {args.config}")
+    elif not guided:
+        print(f"{args.config} already exists and was not changed; under [target] set "
+              f"host = \"{args.host}\" and type = \"chromecast\" if needed.")
+    if not guided:
+        print("Start the sender with: offkey.py")
+    return 0
+
+
+def _choose_name(args: argparse.Namespace, host: str) -> str:
+    """--name, else what the user types; Enter takes a name made from `host`.
+    A device already saved at `host` keeps its name.
+
+    Raises:
+        ValueError: If the name cannot be used.
+    """
+    if getattr(args, "name", None):
+        return devices.check_name(args.name)
+    known = devices.find_host(host)
+    if known:
+        return known.name
+    suggested = devices.name_for(host, devices.load()[1])
+    if not sys.stdin.isatty():
+        return suggested
+    while True:
+        typed = input(f"Name for this device (Enter for {suggested}): ").strip() or suggested
+        try:
+            devices.check_name(typed)
+        except ValueError as error:
+            print(error)
+            continue
+        if typed not in devices.load()[1]:
+            return typed
+        print(f"There is already a device called {typed}.")
+
+
+def pair_device(args: argparse.Namespace, host: str) -> int:
+    """Pair with `host` and add it to the device list under its own name."""
+    devices.import_config_target()
+    name = _choose_name(args, host)
+    old = devices.load()[1].get(name)
+    if old and old.host != host and not _yes(f"{name} is {old.host}. Replace it with {host}?"):
+        return 0
+    cfg = load_config(args)
+    kind = target_kind(args, {}, host)
+    port = args.port or config.get(cfg, "target", "port", DEFAULT_PORT)
+    psk_file = ""
+    if kind == "chromecast":
+        status = _pair_chromecast(host)
+    else:
+        psk_file = os.path.expanduser(args.psk_file or (old.psk_file if old else "")
+                                      or devices.key_file(name))
+        status = _pair_offkeyd(args, host, psk_file)
+    if status:
+        return status
+    devices.save(devices.Device(name, host, kind, port, psk_file))
+    print(f"Saved as {name}. Start it with: offkey.py {name}")
+    return 0
+
+
+def pair(args: argparse.Namespace, guided: bool = False) -> int:
+    """Pair with offkeyd and save the key and a starter config."""
+    if not args.host:
+        print("error: --pair needs --host <target address>", file=sys.stderr)
+        return 2
+    if not args.config:
+        return pair_device(args, args.host)
+    if target_kind(args, load_config(args), args.host) == "chromecast":
+        return pair_chromecast(args, guided)
+    psk_file = os.path.expanduser(args.psk_file or paths.default_psk_file())
+    status = _pair_offkeyd(args, args.host, psk_file)
+    if status:
+        return status
     config_file = args.config or paths.default_config_file()
     if config.write_sender_config(config_file, args.host, args.port or DEFAULT_PORT, psk_file):
         print(f"Settings saved to {config_file}")
@@ -80,7 +190,7 @@ def run_scan(args: argparse.Namespace) -> List[scan.Found]:
     """Scan and print progress. Returns the targets found."""
     network = scan_range(args)
     port = args.port or config.get(load_config(args), "target", "port", DEFAULT_PORT)
-    print(f"Scanning {network} for offkeyd on port {port} ...", end="", flush=True)
+    print(f"Scanning {network} for offkeyd on port {port} and Android TV ...", end="", flush=True)
     steps = {"last": 0}
 
     def progress(done: int, total: int) -> None:
@@ -117,15 +227,32 @@ def _yes(question: str) -> bool:
     return input(f"{question} [Y/n] ").strip().lower() in ("", "y", "yes")
 
 
+def adopt_device(args: argparse.Namespace, host: str) -> int:
+    """Add `host` to the device list, pairing unless it is saved already."""
+    devices.import_config_target()
+    known = devices.find_host(host)
+    if known:
+        print(f"{host} is saved as {known.name}.")
+        return 0
+    if not _yes(f"Pair with {host} and save it?"):
+        return 0
+    return pair_device(args, host)
+
+
 def adopt_target(args: argparse.Namespace, host: str) -> int:
     """Make `host` the saved target, pairing first when this computer's key does
     not work with it. Asks before changing the saved target or replacing the key.
 
     Returns 0 when done or cancelled, otherwise an exit status.
     """
+    if not args.config:
+        return adopt_device(args, host)
     cfg, config_file, psk_file, port = _settings(args)
+    kind = target_kind(args, cfg, host)
     paired = False
-    if os.path.exists(psk_file):
+    if kind == "chromecast":
+        paired = chromecast.is_paired(host)
+    elif os.path.exists(psk_file):
         try:
             paired = scan.key_works(host, port, secure_channel.load_psk_file(psk_file))
         except (OSError, ValueError):
@@ -134,7 +261,8 @@ def adopt_target(args: argparse.Namespace, host: str) -> int:
         print(f"This computer is already paired with {host}.")
     else:
         print(f"{host} is not paired with this computer (or uses a different key).")
-        print("Pairing saves a new key here; a device paired earlier stops working.")
+        if kind == "offkeyd":
+            print("Pairing saves a new key here; a device paired earlier stops working.")
         if not _yes("Pair now?"):
             return 0
         args.host = host
@@ -143,12 +271,13 @@ def adopt_target(args: argparse.Namespace, host: str) -> int:
             return status
         cfg = config.load(config_file)  # pairing may have created it
     saved = config.get(cfg, "target", "host", None)
+    saved_kind = config.get(cfg, "target", "type", "offkeyd")
     if os.path.exists(config_file):
-        if saved != host and _yes(f"Save {host} as the target in {config_file}?"):
-            config.set_target_host(config_file, host)
+        if (saved, saved_kind) != (host, kind) and _yes(f"Save {host} as the target in {config_file}?"):
+            config.set_target_host(config_file, host, kind if kind != saved_kind else None)
             print("Saved.")
     else:
-        config.write_sender_config(config_file, host, port, psk_file)
+        config.write_sender_config(config_file, host, port, psk_file, kind)
         print(f"Settings saved to {config_file}")
     return 0
 
@@ -178,11 +307,13 @@ def first_run(args: argparse.Namespace) -> int:
     Returns 0 when setup is complete or not needed, otherwise an exit status.
     """
     needed = (not args.host and not args.config and sys.stdin.isatty()
-              and not os.path.exists(paths.default_config_file()))
+              and not os.path.exists(paths.default_config_file())
+              and not os.path.exists(devices.devices_file()))
     if not needed:
         return 0
     print("Welcome to offkey. No settings were found, so let's connect to a target.")
-    print("On the target, install offkeyd (docs/usage.md) and start it.")
+    print("On a Pi or Steam Link, install offkeyd (docs/usage.md) and start it. "
+          "A Chromecast needs nothing installed.")
     host = None
     if _yes("Scan the network for targets?"):
         try:

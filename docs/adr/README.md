@@ -15,3 +15,5 @@ Decisions specific to `offkey`. Format and lifecycle: dev ADR 0001.
 | [0009](0009-self-repairing-python-environment.md) | Rebuild the Python environment automatically | Accepted |
 | [0010](0010-find-targets-by-probing.md) | Find targets by probing the key port | Accepted |
 | [0011](0011-steam-link-target.md) | Steam Link as a daemon target | Accepted |
+| [0012](0012-chromecast-target.md) | Chromecast with Google TV as a target without a daemon | Accepted |
+| [0013](0013-saved-device-list.md) | A saved list of named devices | Accepted |

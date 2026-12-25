@@ -10,3 +10,9 @@ def isolated_home(tmp_path_factory, monkeypatch):
     for name in ("HOME", "USERPROFILE", "APPDATA"):
         monkeypatch.setenv(name, str(home))
     return home
+
+
+@pytest.fixture(autouse=True)
+def silent(monkeypatch):
+    """No test plays a sound."""
+    monkeypatch.setattr("core.chiptune.play", lambda name: None)

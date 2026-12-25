@@ -2,14 +2,19 @@
 """offkey.py
 
 Sender for macOS and Windows: captures the keyboard system-wide and forwards it to offkeyd on
-a Raspberry Pi. Toggle forwarding with the toggle chord (default
+a Raspberry Pi, or to a Chromecast with Google TV directly. Toggle forwarding with the toggle chord (default
 ctrl+alt+meta+k, i.e. Control+Option+Command+K); the panic chord (default
 ctrl+alt+meta+esc) disarms and releases every key on the Pi.
 
 Usage:
     offkey.py --scan
     offkey.py --pair --host pi.local
+    offkey.py --pair --host chromecast
     offkey.py
+    offkey.py kitchen-pi
+    offkey.py --list
+    offkey.py --default kitchen-pi
+    offkey.py --remove kitchen-pi --dry-run
     offkey.py --init-key ~/.config/offkey/psk
     offkey.py --init-key ~/.config/offkey/psk --dry-run
     offkey.py --host pi.local --psk-file ~/.config/offkey/psk
@@ -25,7 +30,7 @@ import sys
 import threading
 import time
 
-VERSION = "0.1.0"
+VERSION = "0.2.0"
 DEFAULT_PORT = 7878
 DEFAULT_TOGGLE = ["ctrl", "alt", "meta", "k"]
 DEFAULT_PANIC = ["ctrl", "alt", "meta", "esc"]
@@ -34,14 +39,29 @@ DEFAULT_LATCH = "rightalt"
 
 def build_parser() -> argparse.ArgumentParser:
     """Build the command-line parser."""
-    parser = argparse.ArgumentParser(description="Forward a Mac or Windows keyboard to an offkeyd Pi.")
+    parser = argparse.ArgumentParser(
+        description="Forward a Mac or Windows keyboard to an offkeyd target or a Chromecast.",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        epilog="Press ? in the interface for its keys.\n\n"
+               "To edit a saved device, quit offkey and edit devices.toml in ~/.config/offkey\n"
+               "(%APPDATA%\\offkey on Windows): host under [devices.<name>] is the address;\n"
+               "to rename, change [devices.<name>], and default if it matches. Leave psk_file.")
     parser.add_argument("-v", "--version", action="version", version=f"offkey {VERSION}")
+    parser.add_argument("device", nargs="?", help="name of a saved device (see --list)")
+    parser.add_argument("--list", action="store_true", help="list the saved devices, then exit")
+    parser.add_argument("--name", help="name to save the device under, with --pair or --scan")
+    parser.add_argument("--default", metavar="NAME",
+                        help="set as default device")
+    parser.add_argument("--remove", metavar="NAME", help="forget a saved device, then exit")
     parser.add_argument("--config", help="TOML config file")
     parser.add_argument("--host", help="offkeyd host name or address")
     parser.add_argument("--port", type=int, help=f"offkeyd port (default {DEFAULT_PORT})")
+    parser.add_argument("--type", choices=["offkeyd", "chromecast"],
+                        help="what the target is (default: [target] type in the config, "
+                             "else detected)")
     parser.add_argument("--psk-file", help="file holding the pre-shared key (hex)")
     parser.add_argument("--pair", action="store_true",
-                        help="pair with offkeyd using the 6-digit code it shows, then exit")
+                        help="pair with the target using the code it shows, then exit")
     parser.add_argument("--pair-port", type=int, default=7879,
                         help="offkeyd pairing port (default 7879)")
     parser.add_argument("--scan", action="store_true",
@@ -52,7 +72,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--init-key", metavar="PATH",
                         help="write a new random pre-shared key to PATH and exit")
     parser.add_argument("--dry-run", action="store_true",
-                        help="with --init-key: report what would be written")
+                        help="with --init-key or --remove: report what would change")
     parser.add_argument("--plain", action="store_true",
                         help="print log lines instead of the full-screen interface "
                              "(used automatically when output is not a terminal)")
@@ -102,6 +122,53 @@ def init_key(path: str, dry_run: bool) -> int:
     return 0
 
 
+def manage_devices(args: argparse.Namespace) -> int:
+    """--list, --default and --remove."""
+    from core import devices  # pylint: disable=import-outside-toplevel
+
+    devices.import_config_target()
+    if args.remove:
+        device = devices.get(args.remove)
+        if args.dry_run:
+            print(f"dry run: would forget {device.name} ({device.host}) and delete the key "
+                  "file made for it")
+            return 0
+        devices.remove(device.name)
+        print(f"Removed {device.name}.")
+        return 0
+    if args.default:
+        devices.set_default(args.default)
+        print(f"{args.default} is now the default.")
+        return 0
+    default, found = devices.load()
+    if not found:
+        print("No saved devices. Add one with: offkey.py --pair --host <address>")
+    for number, device in enumerate(found.values(), start=1):
+        mark = "*" if device.name == default else " "
+        print(f"{mark} {number}  {device.name:<20} {device.kind:<11} {device.host}")
+    if found:
+        print("* = default")
+    return 0
+
+
+def _saved_device(args: argparse.Namespace):
+    """The saved device to use, or None when --host or --config says otherwise.
+
+    Raises:
+        ValueError: If the named device does not exist.
+    """
+    from core import devices  # pylint: disable=import-outside-toplevel
+
+    if args.device:
+        devices.import_config_target()
+        return devices.get(args.device)
+    if args.host or args.config:
+        return None
+    devices.import_config_target()
+    default, found = devices.load()
+    return found.get(default)
+
+
 def _resolve_latch(name: str):
     """Linux code of the latch key; None when the setting is "none"."""
     from core import keymap  # pylint: disable=import-outside-toplevel
@@ -118,21 +185,38 @@ def load_settings(args: argparse.Namespace) -> dict:
         OSError: If a file cannot be read.
         ValueError: If the config, chord names or key file are invalid.
     """
-    from core import config, keymap, paths, secure_channel  # pylint: disable=import-outside-toplevel
+    from core import chromecast, config, keymap, paths, secure_channel, sender_setup  # pylint: disable=import-outside-toplevel
 
     config_file = args.config
     if config_file is None and os.path.exists(paths.default_config_file()):
         config_file = paths.default_config_file()
     cfg = config.load(config_file)
-    host = args.host or config.get(cfg, "target", "host", None)
-    psk_file = (args.psk_file or config.get(cfg, "security", "psk_file", None)
-                or paths.default_psk_file())
+    device = _saved_device(args)
+    if device:
+        host = args.host or device.host
+        psk_file = args.psk_file or device.psk_file
+    else:
+        host = args.host or config.get(cfg, "target", "host", None)
+        psk_file = (args.psk_file or config.get(cfg, "security", "psk_file", None)
+                    or paths.default_psk_file())
     if not host:
         raise ValueError("no target address: run `offkey.py --scan` or `offkey.py --pair --host <address>`, "
                          "or pass --host")
+    kind = (args.type or device.kind) if device else sender_setup.target_kind(args, cfg, host)
+    if kind == "chromecast":
+        if not all(os.path.exists(path) for path in chromecast.cert_files()):
+            raise ValueError(f"not paired with a Chromecast: run `offkey.py --pair --host {host}`")
+        port, psk = chromecast.PORT, b""
+    else:
+        port = args.port or (device.port if device else
+                             config.get(cfg, "target", "port", DEFAULT_PORT))
+        psk = secure_channel.load_psk_file(os.path.expanduser(psk_file))
     return {
+        "kind": kind,
+        "device": device.name if device else "",
+        "sound": bool(config.get(cfg, "sound", "enabled", True)),
         "host": host,
-        "port": args.port or config.get(cfg, "target", "port", DEFAULT_PORT),
+        "port": port,
         "toggle": keymap.resolve_chord(config.get(cfg, "keys", "toggle", DEFAULT_TOGGLE)),
         "toggle_names": list(config.get(cfg, "keys", "toggle", DEFAULT_TOGGLE)),
         "panic": keymap.resolve_chord(config.get(cfg, "keys", "panic", DEFAULT_PANIC)),
@@ -140,17 +224,21 @@ def load_settings(args: argparse.Namespace) -> dict:
         "latch": _resolve_latch(config.get(cfg, "keys", "latch", DEFAULT_LATCH)),
         "latch_name": str(config.get(cfg, "keys", "latch", DEFAULT_LATCH)),
         "heartbeat": float(config.get(cfg, "timing", "heartbeat_s", 1.0)),
-        "psk": secure_channel.load_psk_file(os.path.expanduser(psk_file)),
+        "psk": psk,
     }
 
 
 def make_snapshot(settings: dict, link, ctl):
     """Return a function that reads the current screen state."""
-    from core import tui  # pylint: disable=import-outside-toplevel
+    from core import devices, tui  # pylint: disable=import-outside-toplevel
+
+    saved = [(d.name, d.kind, d.host) for d in devices.load()[1].values()]
 
     def snapshot(logs):
         return tui.Snapshot(
             version=VERSION, host=settings["host"], port=settings["port"],
+            kind=settings["kind"], device=settings["device"],
+            devices=saved,
             connected=link.is_connected(), state=ctl.state,
             latch_name=tui.key_text(settings["latch_name"]),
             toggle_text=tui.chord_text(settings["toggle_names"]),
@@ -184,7 +272,7 @@ def run_sender(args: argparse.Namespace, settings: dict):
     Returns:
         (exit status, address of a target picked in the interface or None).
     """
-    from core import capture, client, controller, log_format, scan, sender_setup, tui  # pylint: disable=import-outside-toplevel
+    from core import capture, chiptune, chromecast, client, controller, log_format, scan, sender_setup, tui  # pylint: disable=import-outside-toplevel
 
     use_tui = not args.plain and sys.stdout.isatty() and sys.stdin.isatty()
     buffer = tui.LogBuffer()
@@ -196,11 +284,23 @@ def run_sender(args: argparse.Namespace, settings: dict):
     log = logging.getLogger("offkey")
 
     ctl_holder = {}
-    link = client.Client(settings["host"], settings["port"], settings["psk"],
-                         heartbeat_s=settings["heartbeat"],
-                         on_lost=lambda: ctl_holder["ctl"].connection_lost())
+    def lost():
+        ctl_holder["ctl"].connection_lost()
+
+    cast = settings["kind"] == "chromecast"
+    if cast:
+        link = chromecast.ChromecastLink(settings["host"], on_lost=lost)
+    else:
+        link = client.Client(settings["host"], settings["port"], settings["psk"],
+                             heartbeat_s=settings["heartbeat"], on_lost=lost)
+    def armed_changed(armed: bool) -> None:
+        if settings["sound"]:
+            chiptune.play("arm" if armed else "disarm")
+
     ctl = controller.Controller(link, settings["toggle"], settings["panic"],
-                                latch=settings["latch"])
+                                latch=settings["latch"],
+                                target="Chromecast" if cast else "Pi",
+                                on_armed=armed_changed)
     ctl_holder["ctl"] = ctl
     try:
         keys = capture.create(ctl.handle, ctl.is_forwarding)
@@ -219,12 +319,16 @@ def run_sender(args: argparse.Namespace, settings: dict):
 
     def scan_targets(progress):
         network = sender_setup.scan_range(args)
-        found = scan.scan(network, settings["port"], progress=progress,
+        port = scan.DEFAULT_PORT if cast else settings["port"]
+        found = scan.scan(network, port, progress=progress,
                           skip=scan.local_address())
         return str(network), found
 
     link.start()
-    if link.wait_connected(5):
+    # The interface shows the connection state itself, so it opens at once.
+    if use_tui:
+        log.info("connecting to %s", settings["host"])
+    elif link.wait_connected(5):
         log.info("ready: press the toggle chord to arm")
     else:
         log.warning("not connected yet; retrying in the background")
@@ -250,11 +354,42 @@ def run_sender(args: argparse.Namespace, settings: dict):
     return 0, picked
 
 
+def switch_target(args: argparse.Namespace, picked: str) -> int:
+    """Point `args` at what was picked in the interface: `@name` for a saved
+    device, else an address found by a scan (saved, and paired if needed).
+
+    Returns 0, or an exit status when pairing failed.
+    """
+    from core import devices, sender_setup  # pylint: disable=import-outside-toplevel
+
+    if picked.startswith("@"):
+        name = picked[1:]
+    else:
+        status = sender_setup.adopt_target(args, picked)
+        if status:
+            return status
+        if args.config:
+            args.host = picked
+            return 0
+        known = devices.find_host(picked)
+        if not known:  # pairing was declined: stay on the current device
+            return 0
+        name = known.name
+    # Options given for the previous target do not apply to this one.
+    args.device = name
+    args.host = args.port = args.type = args.psk_file = None
+    return 0
+
+
 def main(argv=None) -> int:
     """Entry point."""
     args = build_parser().parse_args(argv)
     try:
         from core import sender_setup  # pylint: disable=import-outside-toplevel
+        if args.list or args.default or args.remove:
+            return manage_devices(args)
+        if args.name and args.config:
+            raise ValueError("--name saves to the device list; leave out --config")
         if args.init_key:
             return init_key(args.init_key, args.dry_run)
         if args.pair:
@@ -269,12 +404,9 @@ def main(argv=None) -> int:
             status, picked = run_sender(args, settings)
             if picked is None:
                 return status
-            # A target was picked in the interface: save it (pairing if needed),
-            # then reconnect to it.
-            status = sender_setup.adopt_target(args, picked)
+            status = switch_target(args, picked)
             if status:
                 return status
-            args.host = picked
     except ModuleNotFoundError as error:
         print(f"error: {error}. Install the repo: pip install -r requirements.txt "
               "&& pip install -e . If this worked before, the system Python may have "

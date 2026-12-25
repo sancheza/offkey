@@ -22,6 +22,10 @@ Each requirement has an ID. **Status** is `Verified` (tested), `Partly verified`
 | U1 | A full-screen terminal interface shows the connection, state, latency and log; `--plain` and non-terminal output print log lines instead | `tests/test_tui.py` (screen content); drawn in a pseudo-terminal on macOS 2026-12-21 | Partly verified (Windows Not verified) |
 | U2 | First run without settings asks for the Pi address and pairs | `scripts/offkey.py` | Not verified |
 | U3 | Console log lines follow dev ADR 0020 (level colors, 8-character column, `NO_COLOR`) | `tests/test_tui.py` | Verified |
+| U4 | Targets are saved under unique names, each `offkeyd` device with its own key; one is chosen by name, or in the interface by arrows or number ([ADR 0013](adr/0013-saved-device-list.md)) | `tests/test_devices.py` | Partly verified (stand-ins; a second real `offkeyd` device and switching on screen Not verified) |
+| U5 | A rising tune plays on arm and a falling tune on disarm; `[sound] enabled = false` turns them off | `tests/test_chiptune.py`; both played on macOS without error 2026-12-25 | Partly verified (Windows Not verified) |
+| U6 | `?` shows a help screen that fits 80 x 24; any key closes it | `tests/test_help_screen.py`; opened and closed in a pseudo-terminal on macOS 2026-12-25 | Verified (macOS) |
+| U7 | The interface opens without waiting for the connection | Pseudo-terminal launch with the default target unreachable: first screen in 0.2 s (2026-12-25) | Verified (macOS) |
 
 ## 2. Fail-safe
 
@@ -63,6 +67,7 @@ Each requirement has an ID. **Status** is `Verified` (tested), `Partly verified`
 | P4 | Configuration in TOML; command-line flags override it | Verified |
 | P5 | Daemon on Batocera (aarch64, run as root) | Verified 2026-12-21 on Python 3.12.8, and again after an update to Python 3.14.5 once `.venv` was rebuilt (service start and key delivery path). Verified 2026-12-21 on 3.12.8: foreground, service (`batocera-services` enable, start, stop, restart, status), pairing, start at boot after a reboot (service listening about a minute after power-up) |
 | P7 | Daemon on Steam Link hardware (ARMv7, Marvell 88DE3108, 263 MB RAM, vendor kernel 3.8.13-mrvl, firmware build 933), using a cross-built static Python 3.11.11 ([ADR 0011](adr/0011-steam-link-target.md)) | Verified 2026-12-23: real keystroke delivery and reliable on-screen menu navigation from a Mac sender over Wi-Fi, after fixing a pre-3.11-kernel `uinput` write-batching bug (20/20 in a local repeated trial, against 0/1 before the fix). Not verified: start at boot (no init mechanism found yet; `offkeyd` is started by hand each session), `--pair` (no `spake2` on this build; a key file is copied to both sides instead) |
+| P8 | Chromecast with Google TV as a target, without a daemon ([ADR 0012](adr/0012-chromecast-target.md)) | Partly verified 2026-12-25 on a Chromecast with Google TV (software 7.1): pairing, detection, scan and connection; text and Delete in Google TV search. Not verified: the full sender with a physical keyboard, holding a key, text in other apps (YouTube ignored it) |
 
 ## 5. Performance
 
