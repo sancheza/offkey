@@ -97,6 +97,7 @@ def android_tv_model(host: str, port: int = ANDROID_TV_PAIR_PORT,
     The device's certificate names it `atvremote/<build>/<board>/<model>/<MAC>`.
     """
     context = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+    context.minimum_version = ssl.TLSVersion.TLSv1_2
     context.check_hostname = False
     context.verify_mode = ssl.CERT_NONE  # self-signed; only its name is read
     try:
