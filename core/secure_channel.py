@@ -21,10 +21,19 @@ import struct
 import sys
 import threading
 
-from cryptography.exceptions import InvalidTag
-from cryptography.hazmat.primitives import hashes
-from cryptography.hazmat.primitives.ciphers.aead import ChaCha20Poly1305
-from cryptography.hazmat.primitives.kdf.hkdf import HKDF
+try:
+    from cryptography.exceptions import InvalidTag
+    from cryptography.hazmat.primitives import hashes
+    from cryptography.hazmat.primitives.ciphers.aead import ChaCha20Poly1305
+    from cryptography.hazmat.primitives.kdf.hkdf import HKDF
+
+    def _derive_bytes(psk: bytes, salt: bytes, info: bytes, length: int) -> bytes:
+        return HKDF(algorithm=hashes.SHA256(), length=length, salt=salt, info=info).derive(psk)
+except ImportError:
+    from core.fallback_crypto import ChaCha20Poly1305, InvalidTag, hkdf_sha256
+
+    def _derive_bytes(psk: bytes, salt: bytes, info: bytes, length: int) -> bytes:
+        return hkdf_sha256(psk, salt, info, length)
 
 from core import protocol
 
@@ -105,12 +114,7 @@ def recv_exact(sock: socket.socket, size: int) -> bytes:
 
 
 def _derive(psk: bytes, client_nonce: bytes, server_nonce: bytes, info: bytes) -> bytes:
-    return HKDF(
-        algorithm=hashes.SHA256(),
-        length=KEY_SIZE,
-        salt=client_nonce + server_nonce,
-        info=info,
-    ).derive(psk)
+    return _derive_bytes(psk, client_nonce + server_nonce, info, KEY_SIZE)
 
 
 class SecureChannel:

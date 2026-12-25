@@ -1,5 +1,6 @@
 cryptography>=42
 spake2>=0.9
+androidtvremote2>=0.3; sys_platform == "darwin" or sys_platform == "win32"
 pyobjc-framework-Quartz>=10; sys_platform == "darwin"
 windows-curses>=2.3; sys_platform == "win32"
 pytest>=8

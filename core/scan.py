@@ -3,23 +3,31 @@
 Each address in the range is probed on the key port with the first message of
 the offkey handshake. offkeyd answers with its 16-byte nonce; other services do
 not, so no key is needed to recognize a target.
+
+A Chromecast with Google TV (or another Android TV device) is recognized by the
+certificate it presents on its pairing port.
 """
 
 import concurrent.futures
 import ipaddress
 import os
 import socket
+import ssl
 import threading
 import time
+import warnings
 from typing import Callable, List, NamedTuple, Optional
 
 from core import protocol, secure_channel
 
 MAX_ADDRESSES = 1024  # a /22
 DEFAULT_PORT = 7878
+ANDROID_TV_PAIR_PORT = 6467
 PROBE_TIMEOUT_S = 0.5
-WORKERS = 64
+WORKERS = 128  # an address takes up to two probes
 NAME_TIMEOUT_S = 4.0  # for all names together
+# Android TV certificate names are longer than the X.509 limit.
+warnings.filterwarnings("ignore", message="Attribute's length must be")
 
 
 class Found(NamedTuple):
@@ -82,6 +90,41 @@ def probe(host: str, port: int = DEFAULT_PORT, timeout: float = PROBE_TIMEOUT_S)
         return False
 
 
+def android_tv_model(host: str, port: int = ANDROID_TV_PAIR_PORT,
+                     timeout: float = PROBE_TIMEOUT_S) -> Optional[str]:
+    """The model of the Android TV device at `host`, or None for anything else.
+
+    The device's certificate names it `atvremote/<build>/<board>/<model>/<MAC>`.
+    """
+    context = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+    context.minimum_version = ssl.TLSVersion.TLSv1_2
+    context.check_hostname = False
+    context.verify_mode = ssl.CERT_NONE  # self-signed; only its name is read
+    try:
+        with socket.create_connection((host, port), timeout=timeout) as sock:
+            with context.wrap_socket(sock) as tls:
+                der = tls.getpeercert(binary_form=True)
+    except OSError:
+        return None
+    return model_in_certificate(der)
+
+
+def model_in_certificate(der: Optional[bytes]) -> Optional[str]:
+    """The model named by an Android TV certificate (DER), else None."""
+    if not der:
+        return None
+    try:
+        from cryptography import x509  # pylint: disable=import-outside-toplevel
+        names = x509.load_der_x509_certificate(der).subject.get_attributes_for_oid(
+            x509.oid.NameOID.COMMON_NAME)
+    except (ImportError, ValueError):
+        return None
+    parts = str(names[0].value).split("/") if names else []
+    if len(parts) < 2 or parts[0] != "atvremote":
+        return None
+    return parts[-2]
+
+
 def _name_of(host: str) -> str:
     """Reverse DNS name, or an empty string."""
     try:
@@ -126,9 +169,19 @@ def scan(network: ipaddress.IPv4Network, port: int = DEFAULT_PORT,
     """
     hosts = [str(h) for h in network.hosts() if str(h) != skip]
     found: List[str] = []
+    models = {}
+
+    def look(host: str) -> bool:
+        if probe(host, port, timeout):
+            return True
+        model = android_tv_model(host, timeout=timeout)
+        if model:
+            models[host] = model
+        return bool(model)
+
     done = 0
     with concurrent.futures.ThreadPoolExecutor(max_workers=WORKERS) as pool:
-        futures = {pool.submit(probe, h, port, timeout): h for h in hosts}
+        futures = {pool.submit(look, h): h for h in hosts}
         for future in concurrent.futures.as_completed(futures):
             done += 1
             if future.result():
@@ -136,7 +189,7 @@ def scan(network: ipaddress.IPv4Network, port: int = DEFAULT_PORT,
             if progress:
                 progress(done, len(hosts))
     found.sort(key=ipaddress.ip_address)
-    return [Found(h, n)
+    return [Found(h, f"{n} ({models[h]}, Android TV)".strip() if h in models else n)
             for h, n in zip(found, _names_of(found, NAME_TIMEOUT_S))]
 
 

@@ -15,18 +15,23 @@ How the sender and the daemon work and what they put on the network and the disk
 | Target scan | `core/scan.py` | Probes the key port on each address in a range with the first handshake message; offkeyd answers with its nonce. Names come from reverse DNS; a target whose lookup takes over 4 seconds is listed without one |
 | Sender setup | `core/sender_setup.py` | Pairing, scan, pick list, saving the chosen target, first-run guide |
 | Interface | `core/tui.py` | Full-screen terminal interface (`curses`); screen content is built by a tested function |
+| Help screen | `core/help_screen.py` | The `?` screen (dev ui-patterns section 42) |
 | Log format | `core/log_format.py` | Console log format and colors (dev ADR 0020) |
 | Pairing | `core/pairing.py` | 6-digit code pairing (SPAKE2) |
 | Key map | `core/keymap.py` | macOS virtual keycode or Windows scan code to Linux `KEY_*` code |
 | Controller | `core/controller.py` | Arm/disarm state, chord detection, which events are forwarded |
+| Sounds | `core/chiptune.py` | Generates and plays the arm and disarm tunes (`afplay` on macOS, `winsound` on Windows) |
+| Device list | `core/devices.py` | Named targets in `devices.toml`, one key file for each `offkeyd` device |
 | Client | `core/client.py` | Connection, reconnect, send queue, heartbeat, latency samples |
+| Chromecast link | `core/chromecast.py` | Android TV remote protocol: pairing, connection, key presses and text; same methods as the client ([ADR 0012](adr/0012-chromecast-target.md)) |
 | Secure channel | `core/secure_channel.py` | Handshake, encryption, framing |
+| Crypto fallback | `core/fallback_crypto.py` | Pure Python ChaCha20-Poly1305 and HKDF-SHA256, used automatically only where the compiled `cryptography` package cannot be installed (for example a cross-built target with no OpenSSL or Rust toolchain) |
 | Protocol | `core/protocol.py` | 16-byte message format and validation |
 | Environment repair | `scripts/ensure_env.py` | Standard library only; checks `.venv` and rebuilds it after a system Python change; run by the service before every start |
 | Daemon CLI | `scripts/offkeyd.py` | Parses configuration, opens the virtual keyboard, runs the server |
 | Daemon | `core/daemon.py` | Accepts connections, enforces one session, applies keys, releases held keys |
 | Key tracker | `core/key_state.py` | Set of keys currently held |
-| Virtual keyboard | `core/uinput_sink.py` | `/dev/uinput` device through `ioctl` and `write` (standard library) |
+| Virtual keyboard | `core/uinput_sink.py` | `/dev/uinput` device through `ioctl` and `write` (standard library). Falls back to the pre-4.5-kernel `uinput_user_dev` write-based setup, and always writes one `input_event` per `write()` call for kernels older than 3.11 ([ADR 0011](adr/0011-steam-link-target.md)) |
 
 ## 2. Data flow
 
@@ -143,6 +148,7 @@ Windows keys map by hardware scan code (the physical key position); extended key
 | `offkey` | Main | Runs the terminal interface (or waits for a signal with `--plain`) |
 | `offkey` | Capture | macOS: event tap run loop (wakes every 0.2 s). Windows: keyboard hook message loop |
 | `offkey` | Connection | Connect, reconnect, receive `PONG`s |
+| `offkey` | Connection (Chromecast) | An `asyncio` loop that replaces the Connection, Writer and Heartbeat threads |
 | `offkey` | Writer | Assign `seq`, encrypt, send |
 | `offkey` | Heartbeat | Queue `PING` |
 | `offkeyd` | Accept | Accept sockets |
@@ -153,7 +159,10 @@ Windows keys map by hardware scan code (the physical key position); extended key
 | Item | Detail |
 |---|---|
 | Key file (both hosts) | Hex pre-shared key, mode 600 |
-| Configuration | `offkey.toml` (sender), `offkeyd.toml` (Pi) |
+| Configuration | `offkey.toml` and `devices.toml` (sender), `offkeyd.toml` (Pi) |
+| Saved device keys | `keys/<name>.psk` in the sender's configuration folder |
+| Sounds | `arm.wav`, `disarm.wav` in the sender's configuration folder |
 | Network | TCP port 7878 (configurable), sender to Pi |
+| Chromecast | TCP ports 6466 (keys) and 6467 (pairing), sender to Chromecast; certificate and private key in `chromecast-cert.pem` and `chromecast-key.pem` in the sender's configuration folder |
 | Device | `/dev/uinput`, virtual keyboard named `offkeyd virtual keyboard` |
 | Logs | Standard output (journal under systemd); key codes are not logged |

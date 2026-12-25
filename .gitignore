@@ -2,11 +2,15 @@
 __pycache__/
 *.egg-info/
 .pytest_cache/
+build/
+dist/
 
 # Pre-shared keys and other secrets (dev ADR 0024)
 *.psk
 *.key
 *.token
+*.pem
+devices.toml
 .env
 .env.*
 !.env.example
@@ -14,3 +18,10 @@ __pycache__/
 # Private files (never commit internal/sensitive docs or configs)
 private-*
 priv-*
+
+# Demo recordings: local only. The rendered video is uploaded through
+# GitHub's web UI and linked from README.md as a user-attachments URL.
+/assets/
+docs/*-demo.json
+docs/*-demo-connect.sh
+docs/*-demo-diagram.html
