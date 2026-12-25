@@ -496,7 +496,7 @@ The Batocera service script (`batocera/offkeyd`) starts `offkeyd` with the defau
 
 | Value | Key | Notes |
 |---|---|---|
-| `rightalt` (default) | Right Option | Held with another key it stays a modifier. Not verified on a real keyboard. |
+| `rightalt` (default) | Right Option | Held with another key it stays a modifier. Verified on a Mac keyboard ([requirements](requirements.md), F9 and F10). |
 | `rightmeta` | Right Command | Same behavior as Right Option. |
 | `rightctrl` | Right Control | Not on most Mac laptops. |
 | `capslock` | Caps Lock | macOS reports one event per press, so each press is a tap. Not verified whether the Mac's own Caps Lock state stays unchanged. |
