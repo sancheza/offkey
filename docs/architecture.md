@@ -13,6 +13,7 @@ How the sender and the daemon work and what they put on the network and the disk
 | Capture selection | `core/capture.py` | Chooses the capture class for the operating system |
 | Paths | `core/paths.py` | Default configuration and key file locations |
 | Target scan | `core/scan.py` | Probes the key port on each address in a range with the first handshake message; offkeyd answers with its nonce. Names come from reverse DNS; a target whose lookup takes over 4 seconds is listed without one |
+| Target update | `core/update.py` | Runs the update script on a target through the system `ssh` client ([ADR 0014](adr/0014-update-targets-over-ssh.md)) |
 | Sender setup | `core/sender_setup.py` | Pairing, scan, pick list, saving the chosen target, first-run guide |
 | Interface | `core/tui.py` | Full-screen terminal interface (`curses`); screen content is built by a tested function |
 | Help screen | `core/help_screen.py` | The `?` screen (dev ui-patterns section 42) |

@@ -464,6 +464,30 @@ INFO:    rtt ms: {'count': 60, 'p50_ms': 3.1, 'p95_ms': 8.4, 'p99_ms': 14.0, 'ma
 
 (Format; values depend on the network.) One-way latency is about half of a round trip.
 
+### 3.4 Updating a target
+
+**Starting Host & Directory:** your computer, the offkey folder.
+
+```
+./offkey --update <name>
+```
+
+```
+Updated <name>.
+```
+
+`offkey` logs in with `ssh` as `root`, installs the latest code from GitHub and restarts the service. The pairing key is kept. Raspberry Pi OS and Batocera are supported; update a Steam Link by rebuilding it (Part 1).
+
+| To | Add |
+|---|---|
+| Log in as another account (it needs `sudo`) | `--ssh-user <account>` |
+| Use a particular private key | `--ssh-key <file>` |
+| Log in with a password | Nothing; `ssh` asks for it when no key is accepted |
+| See what would run | `--dry-run` |
+
+> [!NOTE]
+> A changed service file is replaced. The previous one is saved and its path printed; copy any edits (such as `--port`) into the new file.
+
 ## 4. Configuration
 
 Command-line flags override the file.
@@ -528,6 +552,7 @@ Chord names: `ctrl`, `shift`, `alt`, `meta` (either side), or a key from `core/k
 | both | `--config`, `--port`, `--psk-file`, `--log-level` | Configuration overrides and log level |
 | `offkey` | `--host` | Target address |
 | `offkey` | `<name>`, `--list`, `--default NAME`, `--remove NAME`, `--name` | Saved devices (section 3) |
+| `offkey` | `--update NAME`, `--ssh-user`, `--ssh-key` | Update offkey on a target (section 3.4) |
 | `offkey` | `--type` | `offkeyd` or `chromecast`; detected when not given |
 | `offkey` | `--pair`, `--pair-port` | Pair with the Pi using the 6-digit code; pairing port |
 | `offkey` | `--scan`, `--scan-network CIDR` | Scan for targets and pick one; range to scan |

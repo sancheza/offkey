@@ -26,6 +26,9 @@ Each requirement has an ID. **Status** is `Verified` (tested), `Partly verified`
 | U5 | A rising tune plays on arm and a falling tune on disarm; `[sound] enabled = false` turns them off | `tests/test_chiptune.py`; both played on macOS without error 2026-12-25 | Partly verified (Windows Not verified) |
 | U6 | `?` shows a help screen that fits 80 x 24; any key closes it | `tests/test_help_screen.py`; opened and closed in a pseudo-terminal on macOS 2026-12-25 | Verified (macOS) |
 | U7 | The interface opens without waiting for the connection | Pseudo-terminal launch with the default target unreachable: first screen in 0.2 s (2026-12-25) | Verified (macOS) |
+| U8 | Pairing shows the full command to run on a Batocera or Raspberry Pi OS target | `core/sender_setup.py`; the Batocera command form run by hand 2026-12-28 | Partly verified (Raspberry Pi OS Not verified) |
+| U9 | A device added from a scanned address is named after its hostname | `tests/test_devices.py` | Verified (unit) |
+| U10 | `offkey --update <name>` updates a Raspberry Pi OS or Batocera target over SSH and keeps the pairing ([ADR 0014](adr/0014-update-targets-over-ssh.md)) | `tests/test_update.py`; a Batocera target updated 2026-12-28, pairing key still accepted | Partly verified (Raspberry Pi OS, another account and password login Not verified) |
 
 ## 2. Fail-safe
 

@@ -13,6 +13,7 @@ Usage:
     offkey.py
     offkey.py kitchen-pi
     offkey.py --list
+    offkey.py --update kitchen-pi --dry-run
     offkey.py --default kitchen-pi
     offkey.py --remove kitchen-pi --dry-run
     offkey.py --init-key ~/.config/offkey/psk
@@ -53,6 +54,12 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--default", metavar="NAME",
                         help="set as default device")
     parser.add_argument("--remove", metavar="NAME", help="forget a saved device, then exit")
+    parser.add_argument("--update", metavar="NAME",
+                        help="update offkey on a saved device over SSH, then exit")
+    parser.add_argument("--ssh-user", default="root",
+                        help="with --update: account on the device (default root)")
+    parser.add_argument("--ssh-key", metavar="PATH",
+                        help="with --update: private key file (default: what ssh uses)")
     parser.add_argument("--config", help="TOML config file")
     parser.add_argument("--host", help="offkeyd host name or address")
     parser.add_argument("--port", type=int, help=f"offkeyd port (default {DEFAULT_PORT})")
@@ -72,7 +79,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--init-key", metavar="PATH",
                         help="write a new random pre-shared key to PATH and exit")
     parser.add_argument("--dry-run", action="store_true",
-                        help="with --init-key or --remove: report what would change")
+                        help="with --init-key, --remove or --update: report what would change")
     parser.add_argument("--plain", action="store_true",
                         help="print log lines instead of the full-screen interface "
                              "(used automatically when output is not a terminal)")
@@ -388,6 +395,10 @@ def main(argv=None) -> int:
         from core import sender_setup  # pylint: disable=import-outside-toplevel
         if args.list or args.default or args.remove:
             return manage_devices(args)
+        if args.update:
+            from core import update  # pylint: disable=import-outside-toplevel
+            return update.update(args.update, args.ssh_user, args.ssh_key, args.dry_run,
+                                 terminal=sys.stdin.isatty())
         if args.name and args.config:
             raise ValueError("--name saves to the device list; leave out --config")
         if args.init_key:
