@@ -43,10 +43,20 @@ def test_bad_names_are_refused(name):
         devices.check_name(name)
 
 
-def test_names_made_from_hosts_are_unique():
+def test_names_made_from_hosts_are_unique(monkeypatch):
+    def no_name(_address):
+        raise OSError("no name")
+
+    monkeypatch.setattr(devices.socket, "gethostbyaddr", no_name)
     assert devices.name_for("Kitchen.home.lan", ()) == "kitchen"
     assert devices.name_for("kitchen", {"kitchen"}) == "kitchen-2"
     assert devices.name_for("192.168.0.9", ()) == "device"
+
+
+def test_an_address_is_named_after_its_hostname(monkeypatch):
+    monkeypatch.setattr(devices.socket, "gethostbyaddr",
+                        lambda address: ("batocera.home.lan", [], [address]))
+    assert devices.name_for("192.168.0.9", ()) == "batocera"
 
 
 def test_an_existing_config_is_imported_with_its_key():

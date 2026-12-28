@@ -37,6 +37,7 @@ Include:
 | Pairing | A 6-digit code and SPAKE2 (a password-authenticated key exchange); 3 wrong codes or 2 minutes close the window. |
 | Key file | Created with mode 600; both programs refuse a key file readable by group or others. |
 | Privilege | `offkeyd` runs as a dedicated non-root account with access to `/dev/uinput` only. |
+| Updates | `offkey --update` logs in with the system `ssh` client and installs the GitHub `main` branch on the target. `offkey` handles no password. |
 | Logging | Key codes are never logged. |
 | Chromecast | The link uses the Android TV remote protocol: TLS with certificates exchanged at pairing. The private key is stored with mode 600. Typed text is not logged. |
 

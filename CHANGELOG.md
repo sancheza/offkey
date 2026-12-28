@@ -4,6 +4,18 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/2.0.0/). Versions follo
 
 ## Unreleased
 
+### Added
+
+- `offkey --update <name>` updates offkey on a Raspberry Pi OS or Batocera target over SSH.
+
+### Changed
+
+- The pairing instructions give the full command for each target system.
+
+### Fixed
+
+- A device picked from a scan is named after its hostname instead of `device`.
+
 ## 0.2.0 - 2026-12-25
 
 ### Added

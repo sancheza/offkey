@@ -51,12 +51,19 @@ def check_name(name: str) -> str:
 
 
 def name_for(host: str, taken) -> str:
-    """A free device name made from `host`."""
+    """A free device name made from `host`: its short hostname, looked up first
+    when `host` is an IP address. "device" when there is no name."""
     try:
         ipaddress.ip_address(host)
-        base = "device"
     except ValueError:
-        base = re.sub(r"[^a-z0-9_-]", "-", host.lower().split(".")[0]).strip("-_")[:28] or "device"
+        full = host
+    else:
+        try:
+            full = socket.gethostbyaddr(host)[0]
+        except OSError:
+            full = ""
+    short = full.lower().split(".")[0]
+    base = re.sub(r"[^a-z0-9_-]", "-", short).strip("-_")[:28] or "device"
     name, number = base, 2
     while name in taken:
         name, number = f"{base}-{number}", number + 1

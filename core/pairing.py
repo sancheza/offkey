@@ -171,8 +171,8 @@ def pair_with(host: str, port: int, code: str) -> bytes:
         sock = socket.create_connection((host, port), timeout=_IO_TIMEOUT_S)
     except OSError as error:
         raise PairingError(
-            f"cannot reach {host}:{port} ({error}); run `offkeyd.py --pair` on the Pi "
-            "first") from error
+            f"cannot reach {host}:{port} ({error}); start the pairing command on the "
+            "target first") from error
     with sock:
         sock.settimeout(_IO_TIMEOUT_S)
         spake = SPAKE2_A(code.encode("ascii"), idA=_ID_CLIENT, idB=_ID_DAEMON)

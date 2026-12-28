@@ -18,6 +18,18 @@ from core import chromecast, config, devices, pairing, paths, scan, secure_chann
 
 DEFAULT_PORT = scan.DEFAULT_PORT
 KINDS = ("offkeyd", "chromecast")
+PAIR_HELP = """
+To get a pairing code, log in to {host} (for example over SSH) and run the
+command for its system. The command creates the key file; you do not need one first.
+
+  Batocera:
+    /userdata/system/offkey/offkeyd --pair --psk-file /userdata/system/offkey-config/psk
+
+  Raspberry Pi OS:
+    sudo -u offkey /opt/offkey/offkeyd --pair --psk-file /etc/offkey/psk
+
+It shows a 6-digit code and waits 2 minutes. Other systems: docs/usage.md.
+"""
 
 
 def load_config(args: argparse.Namespace) -> dict:
@@ -66,8 +78,7 @@ def _pair_chromecast(host: str) -> int:
 
 
 def _pair_offkeyd(args: argparse.Namespace, host: str, psk_file: str) -> int:
-    print("On the target, run ./offkeyd --pair --psk-file <key file> in the offkey folder "
-          "(it shows a 6-digit code)")
+    print(PAIR_HELP.format(host=host))
     code = input("Enter the 6-digit code shown on the target: ").strip()
     try:
         psk = pairing.pair_with(host, args.pair_port, code)
