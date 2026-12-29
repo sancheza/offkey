@@ -20,7 +20,7 @@ perfect for consoles, but computer games expect a *keyboard*. With OffKey you al
 
 - **Sink into the couch** with your laptop and type straight into the game on your TV.
 - **No extra keyboard** to buy, charge, pair or trip over.
-- **Type like you're at the original machine:** letters, arrows and Return go straight to the game.
+- **Type like you're at the original machine:** letters, arrows and Space go straight to the game.
 - **Instant switching:** tap Right Option to get your laptop back, tap it again to return to the game.
 
 Grab a gamepad for the console classics, open your laptop for the computer ones, and never get up.
