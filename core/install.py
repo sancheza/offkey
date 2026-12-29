@@ -16,6 +16,7 @@ from core import devices, pairing, scan, secure_channel, update
 
 PORT = scan.DEFAULT_PORT
 CONNECT_TRIES = 20
+CHECK_TRIES = 30
 _CODE = re.compile(rb"Pairing code: (\d{6})\D")
 
 # Runs on the target. Every check comes before the first change.
@@ -119,13 +120,18 @@ fi
 if $as_root test -f "$config/psk"; then
     echo "Replacing the target's key: a computer paired earlier must pair again."
 fi
+echo "Pairing with this computer automatically. There is no code to type."
+set -o pipefail
 if [ "$system" = batocera ]; then
     ./offkeyd --pair --psk-file "$config/psk" --pair-port "$pair_port"
 elif [ -z "$as_root" ]; then
     runuser -u offkey -- "$dir/offkeyd" --pair --psk-file "$config/psk" --pair-port "$pair_port"
 else
     sudo -u offkey "$dir/offkeyd" --pair --psk-file "$config/psk" --pair-port "$pair_port"
-fi
+fi | while IFS= read -r line; do
+    # The code is read from this output, so nobody is asked to enter it.
+    case "$line" in "Enter it on"*) ;; *) printf '%s\n' "$line" ;; esac
+done
 """
 
 
@@ -145,6 +151,18 @@ def _pair(host: str, port: int, code: str) -> bytes:
                 raise
         tries += 1
         time.sleep(0.5)
+
+
+def _answers(host: str, port: int, psk_file: str) -> bool:
+    """True once the service on `host` accepts this computer's key. Retried,
+    as the service may still be starting."""
+    psk = secure_channel.load_psk_file(psk_file)
+    for attempt in range(CHECK_TRIES):
+        if attempt:
+            time.sleep(1)
+        if scan.key_works(host, port, psk):
+            return True
+    return False
 
 
 def _run(command: List[str], host: str, pair_port: Optional[int]):
@@ -224,5 +242,12 @@ def install(host: str, user: str = update.DEFAULT_USER, key: Optional[str] = Non
             print("If ssh refused the login: Raspberry Pi OS does not let root log in. "
                   "Add --ssh-user <account>.")
         return 1
-    print(f"Installed and paired. Start it with: offkey.py {name}")
+    # Checked after the SSH session has closed, which can stop a service.
+    if not _answers(host, port, psk_file):
+        print(f"error: paired, but offkeyd on {host} does not answer on port {port}. "
+              "See its log (docs/usage.md, Troubleshooting).")
+        return 1
+    print(f"Installed and paired. Start it with: ./offkey {name}")
+    print(f"To pair another computer, run on it: ./offkey --pair --host {host}\n"
+          "It shows how to get a code from the target.")
     return 0

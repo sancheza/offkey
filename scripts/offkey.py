@@ -153,7 +153,7 @@ def manage_devices(args: argparse.Namespace) -> int:
         return 0
     default, found = devices.load()
     if not found:
-        print("No saved devices. Add one with: offkey.py --pair --host <address>")
+        print("No saved devices. Add one with: ./offkey --pair --host <address>")
     for number, device in enumerate(found.values(), start=1):
         mark = "*" if device.name == default else " "
         print(f"{mark} {number}  {device.name:<20} {device.kind:<11} {device.host}")
@@ -211,12 +211,12 @@ def load_settings(args: argparse.Namespace) -> dict:
         psk_file = (args.psk_file or config.get(cfg, "security", "psk_file", None)
                     or paths.default_psk_file())
     if not host:
-        raise ValueError("no target address: run `offkey.py --scan` or `offkey.py --pair --host <address>`, "
+        raise ValueError("no target address: run `./offkey --scan` or `./offkey --pair --host <address>`, "
                          "or pass --host")
     kind = (args.type or device.kind) if device else sender_setup.target_kind(args, cfg, host)
     if kind == "chromecast":
         if not all(os.path.exists(path) for path in chromecast.cert_files()):
-            raise ValueError(f"not paired with a Chromecast: run `offkey.py --pair --host {host}`")
+            raise ValueError(f"not paired with a Chromecast: run `./offkey --pair --host {host}`")
         port, psk = chromecast.PORT, b""
     else:
         port = args.port or (device.port if device else

@@ -39,12 +39,27 @@ def test_pairs_with_the_code_the_target_prints_and_saves_it(tmp_path, monkeypatc
         kwargs={"window_s": 10, "say": lambda line: None}, daemon=True)
     server.start()
     fake_ssh(monkeypatch, "print('Installing'); print('Pairing code: 123456')")
+    monkeypatch.setattr(install.scan, "key_works", lambda *a: True)
     assert install.install("127.0.0.1", name="pi", pair_port=port) == 0
     server.join(5)
     saved = devices.get("pi")
     assert saved.host == "127.0.0.1"
     assert secure_channel.load_psk_file(saved.psk_file) == secure_channel.load_psk_file(
         str(target_key))
+
+
+def test_a_service_that_does_not_answer_is_not_reported_as_installed(monkeypatch, capsys):
+    path = devices.key_file("pi")
+    pairing.write_psk_file(path, b"k" * 32)
+    devices.save(devices.Device("pi", "pi.invalid", psk_file=path))
+    answers = iter([True])  # paired before the install, silent after it
+    monkeypatch.setattr(install.scan, "key_works", lambda *a: next(answers, False))
+    monkeypatch.setattr(install, "CHECK_TRIES", 1)
+    fake_ssh(monkeypatch, "pass")
+    assert install.install("pi.invalid") == 1
+    out = capsys.readouterr().out
+    assert "does not answer" in out
+    assert "Installed and paired" not in out
 
 
 def test_a_failed_install_saves_nothing(monkeypatch, capsys):

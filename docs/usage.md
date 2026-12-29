@@ -32,10 +32,12 @@ For Raspberry Pi OS (Bookworm or later) and Batocera, one command installs `offk
 ```
 
 ```
-Installed and paired. Start it with: offkey.py <name>
+Installed and paired. Start it with: ./offkey <name>
+To pair another computer, run on it: ./offkey --pair --host <target host>
+It shows how to get a code from the target.
 ```
 
-(Last line; the install log precedes it.) Then continue at Step 5.
+(Last lines; the install log precedes them.) Then continue at Step 5.
 
 | To | Add |
 |---|---|
@@ -310,7 +312,7 @@ Don't know the target's address? Run `./offkey --scan` instead: it lists the tar
 Enter the 6-digit code shown on the Pi: 123456
 Name for this device (Enter for <name>):
 Paired. Key saved to /Users/<you>/.config/offkey/keys/<name>.psk
-Saved as <name>. Start it with: offkey.py <name>
+Saved as <name>. Start it with: ./offkey <name>
 ```
 
 The target prints `paired with <sender address>; key written to <key file>`.
@@ -596,6 +598,7 @@ Chord names: `ctrl`, `shift`, `alt`, `meta` (either side), or a key from `core/k
 | Symptom | Cause | Fix |
 |---|---|---|
 | `Cannot create the keyboard event tap` | Missing Input Monitoring or Accessibility grant | Step 5; restart `offkey` |
+| `offkeyd on <host> does not answer` after `--install`, or `Connection refused` on port 7878 | `offkeyd` is not running on the target | Batocera: `batocera-services start offkeyd`, log in `/userdata/system/logs/offkeyd.log`. Raspberry Pi OS: `sudo systemctl restart offkeyd`, then `journalctl -u offkeyd -n 20` |
 | `Windows refused the keyboard hook` | The hook could not be installed | Start `offkey` from a normal desktop terminal, not a service or SSH session |
 | `cannot open /dev/uinput` | Module not loaded or no device access | Part 1, Raspberry Pi OS, Step 2, tasks 2–3; run as user `offkey` |
 | `offkeyd is stopped` after an update, and the log ends with `error: could not install the packages` | The system Python changed and the rebuild could not reach the package index | Restore the network, then run `python3 scripts/ensure_env.py --repo <install folder>` (Batocera: `/userdata/system/offkey`; Raspberry Pi OS: `/opt/offkey`) and restart the service |

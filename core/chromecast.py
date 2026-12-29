@@ -224,7 +224,7 @@ class ChromecastLink:
         self._remote.keep_reconnecting(self._not_paired)
 
     def _not_paired(self) -> None:
-        LOG.error("%s does not accept this computer; pair again: offkey --pair --host %s",
+        LOG.error("%s does not accept this computer; pair again: ./offkey --pair --host %s",
                   self._host, self._host)
 
     def _availability(self, available: bool) -> None:

@@ -15,6 +15,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/2.0.0/). Versions follo
 
 ### Fixed
 
+- `offkeyd` on Batocera keeps running after the SSH session that started it ends.
 - A device picked from a scan is named after its hostname instead of `device`.
 - A target with Python older than 3.11 gets a message naming the version needed instead of a `pip` traceback.
 
