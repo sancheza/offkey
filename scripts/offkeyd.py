@@ -97,6 +97,10 @@ def open_sink(name: str):
 def main(argv=None) -> int:
     """Entry point."""
     args = build_parser().parse_args(argv)
+    if sys.version_info < (3, 11):
+        print("error: offkeyd needs Python 3.11 or later; this is "
+              f"{sys.version.split()[0]}", file=sys.stderr)
+        return 1
     try:
         from core import daemon, log_format, secure_channel  # pylint: disable=import-outside-toplevel
         settings = load_settings(args)

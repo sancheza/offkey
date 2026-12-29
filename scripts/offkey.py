@@ -13,6 +13,8 @@ Usage:
     offkey.py
     offkey.py kitchen-pi
     offkey.py --list
+    offkey.py --install pi.local --ssh-user pi
+    offkey.py --install batocera.local --dry-run
     offkey.py --update kitchen-pi --dry-run
     offkey.py --default kitchen-pi
     offkey.py --remove kitchen-pi --dry-run
@@ -50,16 +52,18 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("-v", "--version", action="version", version=f"offkey {VERSION}")
     parser.add_argument("device", nargs="?", help="name of a saved device (see --list)")
     parser.add_argument("--list", action="store_true", help="list the saved devices, then exit")
-    parser.add_argument("--name", help="name to save the device under, with --pair or --scan")
+    parser.add_argument("--name", help="name to save the device under, with --install, --pair or --scan")
     parser.add_argument("--default", metavar="NAME",
                         help="set as default device")
     parser.add_argument("--remove", metavar="NAME", help="forget a saved device, then exit")
+    parser.add_argument("--install", metavar="HOST",
+                        help="install offkeyd on HOST over SSH, pair with it, then exit")
     parser.add_argument("--update", metavar="NAME",
                         help="update offkey on a saved device over SSH, then exit")
     parser.add_argument("--ssh-user", default="root",
-                        help="with --update: account on the device (default root)")
+                        help="with --install or --update: account on the device (default root)")
     parser.add_argument("--ssh-key", metavar="PATH",
-                        help="with --update: private key file (default: what ssh uses)")
+                        help="with --install or --update: private key file (default: what ssh uses)")
     parser.add_argument("--config", help="TOML config file")
     parser.add_argument("--host", help="offkeyd host name or address")
     parser.add_argument("--port", type=int, help=f"offkeyd port (default {DEFAULT_PORT})")
@@ -79,7 +83,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--init-key", metavar="PATH",
                         help="write a new random pre-shared key to PATH and exit")
     parser.add_argument("--dry-run", action="store_true",
-                        help="with --init-key, --remove or --update: report what would change")
+                        help="with --init-key, --install, --remove or --update: report what would change")
     parser.add_argument("--plain", action="store_true",
                         help="print log lines instead of the full-screen interface "
                              "(used automatically when output is not a terminal)")
@@ -391,6 +395,10 @@ def switch_target(args: argparse.Namespace, picked: str) -> int:
 def main(argv=None) -> int:
     """Entry point."""
     args = build_parser().parse_args(argv)
+    if sys.version_info < (3, 11):
+        print("error: offkey needs Python 3.11 or later; this is "
+              f"{sys.version.split()[0]}", file=sys.stderr)
+        return 1
     try:
         from core import sender_setup  # pylint: disable=import-outside-toplevel
         if args.list or args.default or args.remove:
@@ -399,6 +407,14 @@ def main(argv=None) -> int:
             from core import update  # pylint: disable=import-outside-toplevel
             return update.update(args.update, args.ssh_user, args.ssh_key, args.dry_run,
                                  terminal=sys.stdin.isatty())
+        if args.install:
+            from core import install  # pylint: disable=import-outside-toplevel
+            if args.config or args.port:
+                raise ValueError("--install saves to the device list and uses the default "
+                                 "port; leave out --config and --port")
+            return install.install(args.install, args.ssh_user, args.ssh_key, args.name,
+                                   args.pair_port, args.dry_run,
+                                   terminal=sys.stdin.isatty())
         if args.name and args.config:
             raise ValueError("--name saves to the device list; leave out --config")
         if args.init_key:

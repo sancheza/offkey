@@ -44,7 +44,7 @@ Forward a Mac or Windows keyboard to a headless Raspberry Pi, Batocera system or
 - Chromecast with Google TV: typing and navigation keys over the Android TV remote protocol ([setup](docs/usage.md)).
 - Saved devices: give each target a name, connect with `./offkey <name>`, or press its number to switch.
 - Pair once with a 6-digit code; the link is encrypted and authenticated (ChaCha20-Poly1305).
-- Update a Raspberry Pi OS or Batocera target with `./offkey --update <name>`.
+- Install on a Raspberry Pi OS or Batocera target with `./offkey --install <host>`; update it with `./offkey --update <name>`.
 - Every held key is released within 3 seconds when the sender crashes, disconnects or goes silent.
 - Toggle chord (Control+Option+Command+K) arms and disarms forwarding; a panic chord releases everything.
 - Find targets: scan the network (this computer's /24, or a range you set) and pick one from a list.
@@ -57,7 +57,7 @@ Forward a Mac or Windows keyboard to a headless Raspberry Pi, Batocera system or
 ```
 git clone https://github.com/sancheza/offkey.git && cd offkey
 python3 -m venv .venv && .venv/bin/pip install -r requirements.txt && .venv/bin/pip install -e .
-./offkey --pair --host <pi host>
+./offkey --install <pi host> --ssh-user <account>
 ./offkey
 ```
 

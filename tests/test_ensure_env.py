@@ -1,5 +1,6 @@
 """ensure_env: check, rebuild and retry logic (no network, no real rebuild)."""
 
+import ast
 import importlib.util
 import os
 import sys
@@ -39,7 +40,7 @@ def test_broken_environment_is_rebuilt(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(ensure_env, "build_venv", lambda r: state.update(built=True))
     monkeypatch.setattr(ensure_env, "pip", lambda r, *a: True)
     assert ensure_env.main(["--repo", repo]) == 0
-    assert "environment rebuilt" in capsys.readouterr().out
+    assert "environment created" in capsys.readouterr().out
     assert not os.path.exists(os.path.join(repo, ".ensure_env.lock"))
 
 
@@ -96,3 +97,17 @@ def test_a_real_working_environment_passes_the_check():
         pytest.skip("no .venv in this checkout (CI installs into the system Python)")
     assert ensure_env.env_works(repo) is True
     assert sys.version_info >= (3, 11)
+
+
+def test_an_old_python_is_named_and_nothing_is_rebuilt(tmp_path, monkeypatch, capsys):
+    repo = repo_with_requirements(tmp_path)
+    monkeypatch.setattr(ensure_env, "MIN_PYTHON", (99, 0))
+    monkeypatch.setattr(ensure_env, "env_works", lambda r: False)
+    monkeypatch.setattr(ensure_env, "build_venv", lambda r: pytest.fail("rebuilt"))
+    assert ensure_env.main(["--repo", repo]) == 1
+    assert "needs Python 99.0 or later" in capsys.readouterr().err
+
+
+def test_the_script_parses_on_the_old_python_it_has_to_refuse():
+    with open(ensure_env.__file__, encoding="utf-8") as handle:
+        ast.parse(handle.read(), feature_version=(3, 7))

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """ensure_env.py
 
-Checks the Python environment (.venv) that runs offkeyd and rebuilds it when it
+Creates the Python environment (.venv) that runs offkeyd, or rebuilds it when it
 is broken, for example after a system update replaced the system Python.
 Runs under the system Python with the standard library only, so it works when
 the environment does not. A rebuild waits for the network and retries, so it is
@@ -23,6 +23,7 @@ import venv
 
 VERSION = "0.1.0"
 CHECK_CODE = "import core, cryptography, spake2"
+MIN_PYTHON = (3, 11)
 RETRY_SECONDS = 10
 LOCK_STALE_SECONDS = 1800
 
@@ -119,9 +120,15 @@ def main(argv=None) -> int:
     if args.check:
         print("environment broken", flush=True)
         return 1
+    if sys.version_info < MIN_PYTHON:
+        print(f"error: offkeyd needs Python {MIN_PYTHON[0]}.{MIN_PYTHON[1]} or later; "
+              f"this is {sys.version.split()[0]}. Install Raspberry Pi OS Bookworm or later.",
+              file=sys.stderr)
+        return 1
 
-    print(f"environment broken; rebuilding with {sys.version.split()[0]} ({sys.executable})",
-          flush=True)
+    fresh = not os.path.exists(os.path.join(repo, ".venv"))
+    action = "creating .venv" if fresh else "environment broken; rebuilding"
+    print(f"{action} with {sys.version.split()[0]} ({sys.executable})", flush=True)
     lock = Lock(repo)
     if not lock.acquire(args.wait):
         print("error: another rebuild is running", file=sys.stderr)
@@ -141,7 +148,7 @@ def main(argv=None) -> int:
             return 1
     finally:
         lock.release()
-    print("environment rebuilt", flush=True)
+    print("environment created" if fresh else "environment rebuilt", flush=True)
     return 0
 
 

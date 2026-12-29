@@ -6,6 +6,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/2.0.0/). Versions follo
 
 ### Added
 
+- `offkey --install <host>` installs `offkeyd` on a Raspberry Pi OS or Batocera target over SSH, pairs and saves it.
 - `offkey --update <name>` updates offkey on a Raspberry Pi OS or Batocera target over SSH.
 
 ### Changed
@@ -15,6 +16,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/2.0.0/). Versions follo
 ### Fixed
 
 - A device picked from a scan is named after its hostname instead of `device`.
+- A target with Python older than 3.11 gets a message naming the version needed instead of a `pip` traceback.
 
 ## 0.2.0 - 2026-12-25
 

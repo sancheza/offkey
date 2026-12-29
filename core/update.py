@@ -83,21 +83,22 @@ fi
 
 
 def ssh_command(host: str, user: str = DEFAULT_USER, key: Optional[str] = None,
-                terminal: bool = True) -> List[str]:
-    """The `ssh` command that runs the update on `host`.
+                terminal: bool = True, script: str = REMOTE_SCRIPT) -> List[str]:
+    """The `ssh` command that runs `script` on `host`.
 
     Args:
         host: The target's name or address.
         user: The account to log in as.
         key: A private key file; None leaves the choice to `ssh`.
         terminal: Ask for a terminal, which `sudo` needs to prompt.
+        script: The bash script to run; the update script by default.
     """
     command = ["ssh", "-l", user]
     if key:
         command += ["-i", key, "-o", "IdentitiesOnly=yes"]
     if terminal:
         command.append("-t")
-    return command + ["--", host, f"bash -c {shlex.quote(REMOTE_SCRIPT)}"]
+    return command + ["--", host, f"bash -c {shlex.quote(script)}"]
 
 
 def update(name: str, user: str = DEFAULT_USER, key: Optional[str] = None,
