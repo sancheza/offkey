@@ -20,6 +20,18 @@ Design details: [architecture.md](architecture.md). Requirements and their statu
 | 3 | Keep your computer usable | A hotkey arms and disarms forwarding; unarmed, every key stays on your computer |
 | 4 | Network drop or sender crash | The Pi releases every held key within 3 seconds |
 | 5 | Shared or multi-VLAN Wi-Fi | Every frame is encrypted and authenticated with a pre-shared key, set up by pairing with a 6-digit code |
+| 6 | Play vintage computer games on a TV (Batocera and other emulation systems) | Your laptop is the game's keyboard, from the couch, with no keyboard attached to the Pi |
+
+### Retro computing from the couch
+
+**This is where OffKey gets fun.** A game console in the living room meets a gamepad's limits the moment
+you load a computer classic: those games want typed commands, names and single-letter controls.
+OffKey turns the laptop already on your knees into the keyboard of the emulated machine. No second
+keyboard, no dongle, no walking to the TV.
+
+> [!NOTE]
+> Tried with Apple II games on Batocera 44 from a Mac. Emulator settings can keep keys for menus and
+> hotkeys; check them if a game ignores the keyboard.
 
 ## 3. Comparison with other tools
 

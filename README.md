@@ -11,6 +11,24 @@ No Bluetooth. No additional hardware. No physical keyboard. Just a simple way to
 
 It also types on a Chromecast with Google TV, with nothing installed on it.
 
+## 🕹️ Play vintage computers from your couch
+
+**Your laptop is now the keyboard for your retro gaming system.**
+
+Emulation systems like Batocera bring the classic home computers back to the big screen. A gamepad is
+perfect for consoles, but computer games expect a *keyboard*. With OffKey you already have one:
+
+- **Sink into the couch** with your laptop and type straight into the game on your TV.
+- **No extra keyboard** to buy, charge, pair or trip over.
+- **Type like you're at the original machine:** letters, arrows and Return go straight to the game.
+- **Instant switching:** tap Right Option to get your laptop back, tap it again to return to the game.
+
+Grab a gamepad for the console classics, open your laptop for the computer ones, and never get up.
+
+> [!NOTE]
+> Tried with Apple II games on Batocera 44 from a Mac. Some emulators need a setting so that they hand
+> the keyboard to the game.
+
 **Introducing OffKey**
 
 Forward a Mac or Windows keyboard to a headless Raspberry Pi, Batocera system or Steam Link over Wi-Fi. The target receives each key through `/dev/uinput` as a physical USB keyboard: consoles, login prompts and evdev programs work with no desktop.
