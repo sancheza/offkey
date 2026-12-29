@@ -35,6 +35,8 @@ case "$1" in
         # system Python) and waits for the network if it needs to; then
         # offkeyd takes the place of this shell.
         (
+            # Keep running when the SSH session that started the service ends.
+            trap '' HUP
             /usr/bin/python3 scripts/ensure_env.py --repo "${dir}" || exit 1
             exec "${dir}/.venv/bin/python" scripts/offkeyd.py --psk-file "${psk}"
         ) > "${logfile}" 2>&1 &

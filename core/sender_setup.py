@@ -101,7 +101,7 @@ def pair_chromecast(args: argparse.Namespace, guided: bool = False) -> int:
         print(f"{args.config} already exists and was not changed; under [target] set "
               f"host = \"{args.host}\" and type = \"chromecast\" if needed.")
     if not guided:
-        print("Start the sender with: offkey.py")
+        print("Start the sender with: ./offkey")
     return 0
 
 
@@ -152,7 +152,7 @@ def pair_device(args: argparse.Namespace, host: str) -> int:
     if status:
         return status
     devices.save(devices.Device(name, host, kind, port, psk_file))
-    print(f"Saved as {name}. Start it with: offkey.py {name}")
+    print(f"Saved as {name}. Start it with: ./offkey {name}")
     return 0
 
 
@@ -176,7 +176,7 @@ def pair(args: argparse.Namespace, guided: bool = False) -> int:
         print(f"{config_file} already exists and was not changed; "
               f"set host = \"{args.host}\" in it if needed.")
     if not guided:
-        print("Start the sender with: offkey.py")
+        print("Start the sender with: ./offkey")
     return 0
 
 

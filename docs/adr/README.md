@@ -18,3 +18,4 @@ Decisions specific to `offkey`. Format and lifecycle: dev ADR 0001.
 | [0012](0012-chromecast-target.md) | Chromecast with Google TV as a target without a daemon | Accepted |
 | [0013](0013-saved-device-list.md) | A saved list of named devices | Accepted |
 | [0014](0014-update-targets-over-ssh.md) | Update targets over SSH | Accepted |
+| [0015](0015-install-targets-over-ssh.md) | Install targets over SSH | Accepted |
