@@ -1,7 +1,8 @@
 """Install offkeyd on a target over SSH and pair with it (`offkey.py --install`).
 
 One SSH session installs the service, then starts pairing on the target. The
-6-digit code is read from that session, so nobody has to type it.
+6-digit code is read from that session, so nobody has to type it. Success is
+reported only when offkeyd answers after the session ends.
 """
 
 import os

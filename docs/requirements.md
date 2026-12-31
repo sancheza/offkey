@@ -29,7 +29,7 @@ Each requirement has an ID. **Status** is `Verified` (tested), `Partly verified`
 | U8 | Pairing shows the full command to run on a Batocera or Raspberry Pi OS target | `core/sender_setup.py`; the Batocera command form run by hand 2026-12-28 | Partly verified (Raspberry Pi OS Not verified) |
 | U9 | A device added from a scanned address is named after its hostname | `tests/test_devices.py` | Verified (unit) |
 | U10 | `offkey --update <name>` updates a Raspberry Pi OS or Batocera target over SSH and keeps the pairing ([ADR 0014](adr/0014-update-targets-over-ssh.md)) | `tests/test_update.py`; a Batocera target updated 2026-12-28, pairing key still accepted | Partly verified (Raspberry Pi OS, another account and password login Not verified) |
-| U11 | `offkey --install <host>` installs `offkeyd` on a Raspberry Pi OS or Batocera target over SSH, pairs and saves it; a target with Python older than 3.11 is refused before any change ([ADR 0015](adr/0015-install-targets-over-ssh.md)) | `tests/test_install.py` (stand-in for `ssh`) | Not verified on a real target |
+| U11 | `offkey --install <host>` installs `offkeyd` on a Raspberry Pi OS or Batocera target over SSH, pairs and saves it, and reports success only when `offkeyd` answers after the SSH session ends; a target with Python older than 3.11 is refused before any change ([ADR 0015](adr/0015-install-targets-over-ssh.md)) | `tests/test_install.py` (stand-in for `ssh`) | Not verified on a real target |
 
 ## 2. Fail-safe
 
